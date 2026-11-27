@@ -12,6 +12,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DeliverablesBreakdownExcelExport
 {
+    /** Styling every cell past this size exhausts typical PHP memory (CFA is 20k+ rows). */
+    private const LIGHT_SHEET_ROW_THRESHOLD = 1500;
+
     /** @var list<string> */
     private array $usedSheetTitles = [];
 
@@ -26,6 +29,9 @@ class DeliverablesBreakdownExcelExport
      */
     public function download(array $breakdown, ?array $row, array $meta, string $serial): StreamedResponse
     {
+        @ini_set('memory_limit', '768M');
+        @set_time_limit(180);
+
         if (! DeliverablesExcelSupport::isAvailable()) {
             Log::warning('Deliverables breakdown export: using CSV fallback', [
                 'serial' => $serial,
@@ -197,18 +203,28 @@ class DeliverablesBreakdownExcelExport
         if ($rows !== []) {
             $sheet->fromArray($rows, null, 'A2');
             $lastRow = count($rows) + 1;
-            DeliverablesExcelSupport::applyDataRowBorders($sheet, 'A2:'.$lastCol.$lastRow);
+            $large = count($rows) > self::LIGHT_SHEET_ROW_THRESHOLD;
 
-            $centerStart = ord($centerFromColumn);
-            $centerEnd = ord($lastCol);
-            for ($code = $centerStart; $code <= $centerEnd; $code++) {
-                $col = chr($code);
-                $sheet->getStyle($col.'2:'.$col.$lastRow)
-                    ->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            if (! $large) {
+                DeliverablesExcelSupport::applyDataRowBorders($sheet, 'A2:'.$lastCol.$lastRow);
+
+                $centerStart = ord($centerFromColumn);
+                $centerEnd = ord($lastCol);
+                if (strlen($centerFromColumn) === 1 && strlen($lastCol) === 1 && $centerEnd >= $centerStart) {
+                    for ($code = $centerStart; $code <= $centerEnd; $code++) {
+                        $col = chr($code);
+                        $sheet->getStyle($col.'2:'.$col.$lastRow)
+                            ->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                    }
+                }
             }
         }
 
-        DeliverablesExcelSupport::autoSizeColumns($sheet, 'A', $lastCol);
+        if (count($rows) > self::LIGHT_SHEET_ROW_THRESHOLD) {
+            DeliverablesExcelSupport::setFixedColumnWidths($sheet, $lastCol, 18);
+        } else {
+            DeliverablesExcelSupport::autoSizeColumns($sheet, 'A', $lastCol);
+        }
     }
 
     /**

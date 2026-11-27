@@ -172,6 +172,12 @@ final class DeliverablesExcelSupport
 
     public static function autoSizeColumns(Worksheet $sheet, string $firstCol, string $lastCol): void
     {
+        if (strlen($firstCol) !== 1 || strlen($lastCol) !== 1) {
+            self::setFixedColumnWidths($sheet, $lastCol, 22);
+
+            return;
+        }
+
         $start = ord($firstCol);
         $end = ord($lastCol);
         for ($code = $start; $code <= $end; $code++) {
@@ -179,10 +185,25 @@ final class DeliverablesExcelSupport
         }
     }
 
+    public static function setFixedColumnWidths(Worksheet $sheet, string $lastCol, float $width): void
+    {
+        $index = 0;
+        $current = 'A';
+        while (true) {
+            $sheet->getColumnDimension($current)->setWidth($width);
+            if ($current === $lastCol || $index > 40) {
+                break;
+            }
+            $index++;
+            $current = self::columnLetter($index);
+        }
+    }
+
     public static function streamDownload(Spreadsheet $spreadsheet, string $fileName): StreamedResponse
     {
         return response()->streamDownload(function () use ($spreadsheet): void {
             $writer = new Xlsx($spreadsheet);
+            $writer->setPreCalculateFormulas(false);
             $writer->save('php://output');
             $spreadsheet->disconnectWorksheets();
         }, $fileName, [
