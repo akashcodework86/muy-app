@@ -5088,6 +5088,8 @@ class DeliverablesReportTest extends TestCase
         $breakdown = app(ProgramDeliverablesAchievementBreakdownService::class)->build($filter, $scope, '8.2');
 
         $this->assertSame('reap_support_services', $breakdown['source_type'] ?? null);
+        $this->assertEquals(300000, $breakdown['applied_amount_total'] ?? null);
+        $this->assertEquals(0, $breakdown['sanctioned_amount_total'] ?? null);
         $record = collect($breakdown['records'] ?? [])->firstWhere('applicant', 'Reap Gender Applicant');
         $this->assertNotNull($record);
         $this->assertSame('Female', $record['gender'] ?? null);
@@ -5267,6 +5269,8 @@ class DeliverablesReportTest extends TestCase
         $this->assertSame(4, $breakdown['total']);
         $this->assertSame(1, $breakdown['normal_total']);
         $this->assertSame(3, $breakdown['acceleration_total']);
+        $this->assertEquals(100000, $breakdown['applied_amount_total'] ?? null);
+        $this->assertEquals(0, $breakdown['sanctioned_amount_total'] ?? null);
 
         $home = collect($breakdown['by_district'])->firstWhere('district', 'Reap Accel District');
         $this->assertNotNull($home);
@@ -5300,6 +5304,8 @@ class DeliverablesReportTest extends TestCase
         $services = collect($breakdown['by_service'])->keyBy('service');
         $this->assertSame(0, $services['REAP from acceleration']['normal_count']);
         $this->assertSame(3, $services['REAP from acceleration']['acceleration_count']);
+        $this->assertEquals(100000, $services['REAP from acceleration']['applied_amount']);
+        $this->assertEquals(0, $services['REAP from acceleration']['sanctioned_amount']);
 
         $scoped = new ProgramDeliverablesFilter($fy->id, $district->id, null, null, null, null);
         $scopedReport = app(ProgramDeliverablesReportService::class)->build($scoped, $scope);

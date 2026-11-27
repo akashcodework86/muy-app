@@ -481,7 +481,10 @@ class ProgramDeliverablesAchievementBreakdownService
             ->groupBy('d.id', 'd.name', 'h.name', 's.id', 's.code', 's.name', DB::raw($monthExpr))
             ->get();
 
-        $cfaAmountTotals = $this->amountTotalsByServiceIdFromServiceCaseQuery($cfaQuery);
+        $cfaAmountTotals = $this->amountTotalsByServiceIdFromServiceCaseQuery(
+            $cfaQuery,
+            $sourceType === 'reap_support_services',
+        );
 
         $cfaRecords = (clone $cfaQuery)
             ->select([
@@ -574,7 +577,7 @@ class ProgramDeliverablesAchievementBreakdownService
         if ($filterThroughReap) {
             \App\Support\ConvergenceReapSupportDeliverablesSupport::applyAchievementScope($query);
         }
-        $amountTotalsByServiceId = $this->amountTotalsByServiceIdFromServiceCaseQuery($query);
+        $amountTotalsByServiceId = $this->amountTotalsByServiceIdFromServiceCaseQuery($query, $filterThroughReap);
 
         $cases = (clone $query)
             ->select([
@@ -1632,11 +1635,17 @@ class ProgramDeliverablesAchievementBreakdownService
             'month',
             $total,
         );
+        $accelerationApplied = (float) ($acceleration['applied_amount_total'] ?? 0);
+        $accelerationSanctioned = (float) ($acceleration['sanctioned_amount_total'] ?? 0);
         $breakdown['by_service'] = $this->annotateReapServiceRows(
             $breakdown['by_service'] ?? [],
             $accelerationTotal,
             $total,
+            $accelerationApplied,
+            $accelerationSanctioned,
         );
+        $breakdown['applied_amount_total'] = round((float) ($breakdown['applied_amount_total'] ?? 0) + $accelerationApplied, 2);
+        $breakdown['sanctioned_amount_total'] = round((float) ($breakdown['sanctioned_amount_total'] ?? 0) + $accelerationSanctioned, 2);
         $breakdown['records'] = $records;
 
         return $breakdown;
@@ -1716,7 +1725,7 @@ class ProgramDeliverablesAchievementBreakdownService
      * @param  list<array<string, mixed>>  $rows
      * @return list<array<string, mixed>>
      */
-    private function annotateReapServiceRows(array $rows, int $accelerationTotal, int $total): array
+    private function annotateReapServiceRows(array $rows, int $accelerationTotal, int $total, float $accelerationApplied = 0.0, float $accelerationSanctioned = 0.0): array
     {
         $out = [];
         foreach ($rows as $row) {
@@ -1737,8 +1746,8 @@ class ProgramDeliverablesAchievementBreakdownService
                 'normal_count' => 0,
                 'acceleration_count' => $accelerationTotal,
                 'share_pct' => $total > 0 ? (int) round(($accelerationTotal / $total) * 100) : 0,
-                'applied_amount' => 0,
-                'sanctioned_amount' => 0,
+                'applied_amount' => round($accelerationApplied, 2),
+                'sanctioned_amount' => round($accelerationSanctioned, 2),
             ];
         }
 
@@ -1964,9 +1973,11 @@ class ProgramDeliverablesAchievementBreakdownService
      * @param  Builder  $query
      * @return array<int, array{applied: float, sanctioned: float}>
      */
-    private function amountTotalsByServiceIdFromServiceCaseQuery($query): array
+    private function amountTotalsByServiceIdFromServiceCaseQuery($query, bool $countReapSupportAmount = false): array
     {
-        $appliedExpr = $this->serviceCasePayloadAmountSql('applied_amount');
+        $appliedExpr = $countReapSupportAmount
+            ? $this->serviceCaseReapAppliedAmountSql()
+            : $this->serviceCasePayloadAmountSql('applied_amount');
         $sanctionedExpr = $this->serviceCasePayloadAmountSql('sanctioned_amount');
 
         $rows = (clone $query)
@@ -1991,14 +2002,30 @@ class ProgramDeliverablesAchievementBreakdownService
 
     private function serviceCasePayloadAmountSql(string $key): string
     {
-        $jsonExtract = match (DB::connection()->getDriverName()) {
+        $normalized = "REPLACE(REPLACE(REPLACE(".$this->serviceCasePayloadJsonTextSql($key).", ',', ''), '₹', ''), ' ', '')";
+
+        return "COALESCE(CAST(NULLIF({$normalized}, '') AS DECIMAL(18,2)), 0)";
+    }
+
+    /**
+     * 8.2 applied amount is the support slab (1 Lakh / 3 Lakh) unless a numeric
+     * applied_amount is stored. Approved status is not a sanction.
+     */
+    private function serviceCaseReapAppliedAmountSql(): string
+    {
+        $applied = $this->serviceCasePayloadAmountSql('applied_amount');
+        $band = $this->serviceCasePayloadJsonTextSql(\App\Support\ConvergenceReapSupport::REAP_AMOUNT_KEY);
+
+        return "CASE WHEN {$applied} > 0 THEN {$applied} ELSE CASE {$band} WHEN '1_lakh' THEN 100000 WHEN '3_lakh' THEN 300000 ELSE 0 END END";
+    }
+
+    private function serviceCasePayloadJsonTextSql(string $key): string
+    {
+        return match (DB::connection()->getDriverName()) {
             'sqlite' => "json_extract(sc.payload, '$.\"{$key}\"')",
             'pgsql' => "sc.payload::jsonb ->> '{$key}'",
             default => "JSON_UNQUOTE(JSON_EXTRACT(sc.payload, '$.\"{$key}\"'))",
         };
-        $normalized = "REPLACE(REPLACE(REPLACE({$jsonExtract}, ',', ''), '₹', ''), ' ', '')";
-
-        return "COALESCE(CAST(NULLIF({$normalized}, '') AS DECIMAL(18,2)), 0)";
     }
 
     /**

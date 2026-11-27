@@ -177,6 +177,59 @@ final class ConvergenceReapSupport
         };
     }
 
+    /**
+     * Support-amount dropdown on the 8.2 form. This is the amount applied for,
+     * not a sanction. Case status "approved" is only an internal approval.
+     */
+    public static function reapAmountRupees(?string $value): float
+    {
+        return match (trim((string) $value)) {
+            '1_lakh' => 100000.0,
+            '3_lakh' => 300000.0,
+            default => 0.0,
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    public static function reapAppliedRupees(array $payload): float
+    {
+        $explicit = self::numericPayloadAmount($payload['applied_amount'] ?? null);
+        if ($explicit > 0) {
+            return $explicit;
+        }
+
+        $band = $payload[self::REAP_AMOUNT_KEY] ?? null;
+
+        return self::reapAmountRupees(is_scalar($band) ? (string) $band : null);
+    }
+
+    /**
+     * Sanctioned only when the payload has a rupee sanctioned_amount.
+     * Internal case approval does not count as a sanction.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public static function reapSanctionedRupees(array $payload): float
+    {
+        return self::numericPayloadAmount($payload['sanctioned_amount'] ?? null);
+    }
+
+    private static function numericPayloadAmount(mixed $value): float
+    {
+        if (is_int($value) || is_float($value)) {
+            return max(0.0, (float) $value);
+        }
+
+        $text = str_replace([',', '₹', ' '], '', trim((string) $value));
+        if ($text === '' || ! is_numeric($text)) {
+            return 0.0;
+        }
+
+        return max(0.0, (float) $text);
+    }
+
     public static function categoryIsConvergence(?ServiceCategory $category): bool
     {
         if ($category === null) {

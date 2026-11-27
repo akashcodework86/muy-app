@@ -43,7 +43,9 @@ final class AccelerationReapDeliverablesSupport
      *     total: int,
      *     by_district: list<array<string, mixed>>,
      *     by_month: list<array<string, mixed>>,
-     *     records: list<array<string, mixed>>
+     *     records: list<array<string, mixed>>,
+     *     applied_amount_total: float,
+     *     sanctioned_amount_total: float
      * }
      */
     public static function contribution(?array $districtIds, ?Carbon $periodFrom, ?Carbon $periodTo): array
@@ -55,12 +57,16 @@ final class AccelerationReapDeliverablesSupport
                 'by_district' => [],
                 'by_month' => [],
                 'records' => [],
+                'applied_amount_total' => 0.0,
+                'sanctioned_amount_total' => 0.0,
             ];
         }
 
         $byDistrict = [];
         $byMonth = [];
         $records = [];
+        $appliedTotal = 0.0;
+        $sanctionedTotal = 0.0;
 
         foreach ($rows as $row) {
             $district = (string) $row['district'];
@@ -70,6 +76,8 @@ final class AccelerationReapDeliverablesSupport
                 $byMonth[$monthKey] = ($byMonth[$monthKey] ?? 0) + 1;
             }
             $records[] = $row['record'];
+            $appliedTotal += (float) ($row['applied_rupees'] ?? 0);
+            $sanctionedTotal += (float) ($row['sanctioned_rupees'] ?? 0);
         }
 
         ksort($byMonth);
@@ -102,6 +110,8 @@ final class AccelerationReapDeliverablesSupport
             'by_district' => $districtRows,
             'by_month' => $monthRows,
             'records' => $records,
+            'applied_amount_total' => round($appliedTotal, 2),
+            'sanctioned_amount_total' => round($sanctionedTotal, 2),
         ];
     }
 
@@ -172,6 +182,8 @@ final class AccelerationReapDeliverablesSupport
 
             $sector = trim((string) ($payload[ConvergenceReapSupport::REAP_SECTOR_KEY] ?? ''));
             $amount = trim((string) ($payload[ConvergenceReapSupport::REAP_AMOUNT_KEY] ?? ''));
+            $appliedRupees = ConvergenceReapSupport::reapAppliedRupees($payload);
+            $sanctionedRupees = ConvergenceReapSupport::reapSanctionedRupees($payload);
             $activity = trim((string) ($payload[ConvergenceReapSupport::REAP_ACTIVITY_KEY] ?? ''));
             $bucketKey = ReapIncubateeTargets::bucketFromPayload(
                 $sector !== '' ? $sector : null,
@@ -187,6 +199,8 @@ final class AccelerationReapDeliverablesSupport
             $out[] = [
                 'district' => $district,
                 'month_key' => $monthKey,
+                'applied_rupees' => $appliedRupees,
+                'sanctioned_rupees' => $sanctionedRupees,
                 'record' => [
                     'id' => (int) $row->id,
                     'reference' => $reference !== '' ? $reference : '—',
