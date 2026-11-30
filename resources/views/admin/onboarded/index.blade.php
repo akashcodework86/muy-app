@@ -285,7 +285,7 @@
         overflow: hidden;
         box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     }
-    .onb-records .onb-table { min-width: 1180px; }
+    .onb-records .onb-table { min-width: 1380px; }
     .onb-records .onb-table tbody tr:hover { background: #fafafe; }
     .onb-name { font-weight: 800; color: #0f172a; }
     .onb-num {
@@ -306,6 +306,9 @@
     .onb-badge--phase3 { background: #eff6ff; color: #1d4ed8; }
     .onb-badge--legacy { background: #fef3c7; color: #92400e; }
     .onb-services { display: flex; flex-wrap: wrap; gap: 0.3rem; max-width: 280px; }
+    .onb-flag { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+    .onb-flag--yes { background: #dcfce7; color: #166534; }
+    .onb-flag--no { background: #f1f5f9; color: #64748b; }
     .onb-badge--service { background: #ecfdf5; color: #047857; white-space: normal; line-height: 1.25; text-decoration: none; }
     .onb-badge--service:hover { background: #d1fae5; color: #065f46; }
 
@@ -983,6 +986,8 @@
                                 <th>Business category</th>
                                 <th>Annual income</th>
                                 <th>Services taken</th>
+                                <th>Business Registration</th>
+                                <th>Market linkage</th>
                                 <th>Source</th>
                                 <th>Batch</th>
                                 <th>Onboarded at</th>
@@ -1040,6 +1045,8 @@
                                             <span class="muted">—</span>
                                         @endif
                                     </td>
+                                    <td><span class="onb-flag onb-flag--{{ ($row['business_registration'] ?? 'No') === 'Yes' ? 'yes' : 'no' }}">{{ $row['business_registration'] ?? 'No' }}</span></td>
+                                    <td><span class="onb-flag onb-flag--{{ ($row['market_linkage'] ?? 'No') === 'Yes' ? 'yes' : 'no' }}">{{ $row['market_linkage'] ?? 'No' }}</span></td>
                                     <td>
                                         <span class="onb-badge {{ ($isPhase2Page || $isLegacy) ? 'onb-badge--legacy' : 'onb-badge--phase3' }}">
                                             {{ $rowSourceLabel }}
@@ -1084,6 +1091,8 @@
                         <th>Batch</th>
                         <th>Onboarded at</th>
                         <th>Services taken</th>
+                        <th>Business Registration</th>
+                        <th>Market linkage</th>
                         @foreach (($commonColumns ?? []) as $columnKey => $column)
                             @if ($columnKey === 'application_no')
                                 @continue
@@ -1109,6 +1118,8 @@
                             </td>
                             <td>{{ ! empty($row['onboarded_at']) ? \Illuminate\Support\Carbon::parse($row['onboarded_at'])->timezone(config('app.timezone'))->format('d M Y, H:i') : '—' }}</td>
                             <td>{{ ($row['services_taken_label'] ?? '') !== '' ? $row['services_taken_label'] : '—' }}</td>
+                            <td>{{ $row['business_registration'] ?? 'No' }}</td>
+                            <td>{{ $row['market_linkage'] ?? 'No' }}</td>
                             @foreach (array_keys($commonColumns ?? []) as $columnKey)
                                 @if ($columnKey === 'application_no')
                                     @continue

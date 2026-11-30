@@ -356,6 +356,61 @@ class OnboardedApplicantTest extends TestCase
         $response->assertSee('No services taken');
         $response->assertSee('0-2 lakh');
         $response->assertSee('20+ lakh');
+        $response->assertSee('Business Registration');
+        $response->assertSee('Market linkage');
+    }
+
+    public function test_registration_and_market_linkage_columns_follow_cfa_and_approved_services(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'state_admin',
+            'is_active' => true,
+        ]);
+
+        $district = $this->createDistrict('haridwar-flags', 'Haridwar Flags');
+        $this->seedOnboardedApplicant($district, '40820001', 'Registered Applicant', 'female', isRegistered: 'Yes');
+        $linkedId = $this->seedOnboardedApplicant($district, '40820002', 'Linked Applicant', 'male', isRegistered: 'No');
+
+        $category = ServiceCategory::query()->create([
+            'slug' => 'forward_linkages_services_flags',
+            'name' => 'Forward Linkages',
+            'sort_order' => 40,
+        ]);
+        $deliverable = Deliverable::query()->create([
+            'sort_order' => 91,
+            'code' => 'market_link',
+            'name' => 'Market Link',
+            'is_active' => true,
+        ]);
+        $service = Service::query()->create([
+            'service_category_id' => $category->id,
+            'deliverable_id' => $deliverable->id,
+            'code' => 'market_link',
+            'name' => 'Market Link',
+            'is_active' => true,
+        ]);
+        ServiceCase::query()->create([
+            'cfa_submission_id' => $linkedId,
+            'service_id' => $service->id,
+            'status' => ServiceCase::STATUS_APPROVED,
+            'approved_at' => now(),
+        ]);
+
+        $html = $this->actingAs($admin)
+            ->get(route('admin.onboarded.index', ['district' => $district->id]))
+            ->assertOk()
+            ->assertSee('Business Registration')
+            ->assertSee('Market linkage')
+            ->getContent();
+
+        $this->assertMatchesRegularExpression(
+            '/Registered Applicant.{0,2500}onb-flag--yes.{0,200}onb-flag--no/s',
+            $html
+        );
+        $this->assertMatchesRegularExpression(
+            '/Linked Applicant.{0,2500}onb-flag--no.{0,200}onb-flag--yes/s',
+            $html
+        );
     }
 
     public function test_category_filter_limits_applicant_list(): void

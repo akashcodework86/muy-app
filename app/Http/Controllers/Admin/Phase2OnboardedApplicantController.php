@@ -14,6 +14,7 @@ use App\Models\ServiceCase;
 use App\Models\StateDeliverableTarget;
 use App\Services\CfaBusinessStageService;
 use App\Services\Cfa\CfaSubmissionListQuery;
+use App\Support\OnboardedApplicantFlagSupport;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -119,7 +120,7 @@ class Phase2OnboardedApplicantController extends Controller
         $commonColumns = $this->commonColumnMap();
         $rows = $this->buildRows($listFilters, $scope);
 
-        $headers = ['Sr No', 'Application No', 'Source', 'District', 'Hub', 'Batch', 'Onboarded At', 'Services Taken'];
+        $headers = ['Sr No', 'Application No', 'Source', 'District', 'Hub', 'Batch', 'Onboarded At', 'Services Taken', 'Business Registration', 'Market linkage'];
         foreach ($commonColumns as $key => $meta) {
             if ($key === 'application_no') {
                 continue;
@@ -146,6 +147,8 @@ class Phase2OnboardedApplicantController extends Controller
                     (string) ($row['onboarding_batch_name'] ?? ''),
                     (string) ($row['onboarded_at'] ?? ''),
                     (string) ($row['services_taken_label'] ?? ''),
+                    (string) ($row['business_registration'] ?? 'No'),
+                    (string) ($row['market_linkage'] ?? 'No'),
                 ];
                 foreach (array_keys($commonColumns) as $columnKey) {
                     if ($columnKey === 'application_no') {
@@ -273,6 +276,7 @@ class Phase2OnboardedApplicantController extends Controller
             ->map(fn (array $row) => $this->mapCommonColumnsForRow($row, $commonColumns))
             ->pipe(fn (Collection $rows) => $this->attachServicesTaken($rows))
             ->pipe(fn (Collection $rows) => $this->applyPostFilters($rows, $filters))
+            ->pipe(fn (Collection $rows) => OnboardedApplicantFlagSupport::attach($rows, 'legacy_application_id'))
             ->values();
     }
 
