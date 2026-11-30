@@ -207,7 +207,7 @@ class DeliverablesBreakdownCsvExport
                     }
                 }
             } elseif ($sourceType === 'reap_support_services') {
-                fputcsv($out, ['#', 'Reference', 'Applicant', 'Gender', 'District', 'Hub', 'Source', 'Service', 'Status', 'Date']);
+                fputcsv($out, ['#', 'Reference', 'Applicant', 'Gender', 'Mobile', 'Village', 'Block', 'District', 'Hub', 'Source', 'Service', 'Status', 'Applied amount', 'Date']);
                 $idx = 1;
                 foreach ($breakdown['records'] ?? [] as $item) {
                     fputcsv($out, [
@@ -215,11 +215,15 @@ class DeliverablesBreakdownCsvExport
                         $item['reference'] ?? '',
                         $item['applicant'] ?? '',
                         $item['gender'] ?? '',
+                        $item['phone'] ?? '',
+                        $item['village'] ?? '',
+                        $item['block'] ?? '',
                         $item['district'] ?? '',
                         $item['hub'] ?? '',
                         $item['reap_source_label'] ?? 'Normal REAP',
                         $item['service'] ?? '',
                         $item['status'] ?? '',
+                        $item['applied_amount'] ?? 0,
                         $item['date'] ?? '',
                     ]);
                 }

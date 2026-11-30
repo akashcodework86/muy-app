@@ -151,6 +151,7 @@ final class AccelerationReapDeliverablesSupport
                 'i.payload',
                 's.applicant_name',
                 's.application_no',
+                's.phone',
                 's.district_name',
                 's.incubatee_key',
                 's.status',
@@ -206,6 +207,10 @@ final class AccelerationReapDeliverablesSupport
                     'reference' => $reference !== '' ? $reference : '—',
                     'applicant' => $applicant !== '' ? $applicant : '—',
                     'gender' => '',
+                    'phone' => trim((string) ($row->phone ?? '')),
+                    'village' => '',
+                    'block' => '',
+                    'applied_amount' => $appliedRupees,
                     'district' => $district,
                     'hub' => '—',
                     'service' => $service,
@@ -238,7 +243,58 @@ final class AccelerationReapDeliverablesSupport
             ];
         }
 
+        self::fillContactFromCfa($out);
+
         return $out;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private static function fillContactFromCfa(array &$rows): void
+    {
+        if ($rows === [] || ! Schema::hasTable('cfa_submissions')) {
+            return;
+        }
+
+        $appNos = [];
+        foreach ($rows as $row) {
+            $ref = trim((string) ($row['record']['reference'] ?? ''));
+            if ($ref !== '' && $ref !== '—') {
+                $appNos[] = $ref;
+            }
+        }
+        $appNos = array_values(array_unique($appNos));
+        if ($appNos === []) {
+            return;
+        }
+
+        $byNo = [];
+        foreach (DB::table('cfa_submissions')->whereIn('application_no', $appNos)->get(['application_no', 'phone', 'payload']) as $cfa) {
+            $payload = json_decode((string) ($cfa->payload ?? ''), true);
+            $byNo[(string) $cfa->application_no] = [
+                'phone' => trim((string) ($cfa->phone ?? '')),
+                'village' => is_array($payload) ? trim((string) ($payload['village'] ?? '')) : '',
+                'block' => is_array($payload) ? trim((string) ($payload['block'] ?? '')) : '',
+            ];
+        }
+
+        foreach ($rows as &$row) {
+            $extra = $byNo[(string) ($row['record']['reference'] ?? '')] ?? null;
+            if ($extra === null) {
+                continue;
+            }
+            if (trim((string) ($row['record']['phone'] ?? '')) === '' && $extra['phone'] !== '') {
+                $row['record']['phone'] = $extra['phone'];
+            }
+            if (trim((string) ($row['record']['village'] ?? '')) === '' && $extra['village'] !== '') {
+                $row['record']['village'] = $extra['village'];
+            }
+            if (trim((string) ($row['record']['block'] ?? '')) === '' && $extra['block'] !== '') {
+                $row['record']['block'] = $extra['block'];
+            }
+        }
+        unset($row);
     }
 
     /**

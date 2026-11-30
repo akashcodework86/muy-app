@@ -275,17 +275,21 @@ class DeliverablesBreakdownExcelExport
         } elseif ($sourceType === 'market_linkage_incubatees') {
             return $this->marketLinkageRecordTable($breakdown);
         } elseif ($sourceType === 'reap_support_services') {
-            $headers = ['#', 'Reference', 'Applicant', 'Gender', 'District', 'Hub', 'Source', 'Service', 'Status', 'Date'];
+            $headers = ['#', 'Reference', 'Applicant', 'Gender', 'Mobile', 'Village', 'Block', 'District', 'Hub', 'Source', 'Service', 'Status', 'Applied amount', 'Date'];
             $rows = collect($breakdown['records'] ?? [])->values()->map(fn ($item, $idx) => [
                 $idx + 1,
                 DeliverablesExcelSupport::sanitizeCell($item['reference'] ?? ''),
                 DeliverablesExcelSupport::sanitizeCell($item['applicant'] ?? ''),
                 DeliverablesExcelSupport::sanitizeCell($item['gender'] ?? ''),
+                DeliverablesExcelSupport::sanitizeCell($item['phone'] ?? ''),
+                DeliverablesExcelSupport::sanitizeCell($item['village'] ?? ''),
+                DeliverablesExcelSupport::sanitizeCell($item['block'] ?? ''),
                 DeliverablesExcelSupport::sanitizeCell($item['district'] ?? ''),
                 DeliverablesExcelSupport::sanitizeCell($item['hub'] ?? ''),
                 DeliverablesExcelSupport::sanitizeCell($item['reap_source_label'] ?? 'Normal REAP'),
                 DeliverablesExcelSupport::sanitizeCell($item['service'] ?? ''),
                 DeliverablesExcelSupport::sanitizeCell($item['status'] ?? ''),
+                (float) ($item['applied_amount'] ?? 0),
                 DeliverablesExcelSupport::sanitizeCell($item['date'] ?? ''),
             ])->all();
         } elseif ($sourceType === 'potential_lakhpati_onboarding_count') {

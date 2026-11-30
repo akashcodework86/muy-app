@@ -5062,7 +5062,7 @@ class DeliverablesReportTest extends TestCase
             'application_no' => 'REAP-G-001',
             'applicant_name' => 'Reap Gender Applicant',
             'phone' => '9999999944',
-            'payload' => json_encode(['gender' => 'female']),
+            'payload' => json_encode(['gender' => 'female', 'village' => 'Reap Village', 'block' => 'Reap Block']),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -5104,6 +5104,14 @@ class DeliverablesReportTest extends TestCase
 
         $this->assertStringContainsString('Gender', $csv);
         $this->assertStringContainsString('Female', $csv);
+        $this->assertStringContainsString('Mobile', $csv);
+        $this->assertStringContainsString('Village', $csv);
+        $this->assertStringContainsString('Block', $csv);
+        $this->assertStringContainsString('Applied amount', $csv);
+        $this->assertStringContainsString('9999999944', $csv);
+        $this->assertStringContainsString('Reap Village', $csv);
+        $this->assertStringContainsString('Reap Block', $csv);
+        $this->assertStringContainsString('300000', $csv);
         $this->assertStringContainsString('Reap Gender Applicant', $csv);
     }
 

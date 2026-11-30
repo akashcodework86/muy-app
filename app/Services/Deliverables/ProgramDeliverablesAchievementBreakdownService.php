@@ -709,6 +709,9 @@ class ProgramDeliverablesAchievementBreakdownService
         $block = array_key_exists('block', $overrides)
             ? trim((string) $overrides['block'])
             : trim((string) ($payload['block'] ?? ''));
+        $village = array_key_exists('village', $overrides)
+            ? trim((string) $overrides['village'])
+            : trim((string) ($payload['village'] ?? ''));
 
         $gender = '';
         if (array_key_exists('gender', $overrides)) {
@@ -749,6 +752,7 @@ class ProgramDeliverablesAchievementBreakdownService
             $decoded = json_decode($rawCasePayload, true);
             $casePayload = is_array($decoded) ? $decoded : [];
         }
+        $appliedAmount = \App\Support\ConvergenceReapSupport::reapAppliedRupees($casePayload);
 
         $serviceNumber = \App\Support\ServiceRegistrationNumberExtractor::fromPayload(
             $casePayload,
@@ -764,6 +768,8 @@ class ProgramDeliverablesAchievementBreakdownService
             'gender' => $gender,
             'phone' => $phone,
             'block' => $block,
+            'village' => $village,
+            'applied_amount' => $appliedAmount,
             'sector' => $sector,
             'product' => $product,
             'district' => $districtName !== '' ? $districtName : '—',
