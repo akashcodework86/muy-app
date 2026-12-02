@@ -419,7 +419,7 @@
                             </td>
                             <td data-label="Actions">
                                 <div style="display:flex;flex-wrap:wrap;gap:0.35rem;align-items:center;">
-                                    <a href="{{ route($routeShowName, $b->id) }}" class="btn-sm">View</a>
+                                    <a href="{{ route($routeShowName, array_merge(['batch' => $b->id], ($filters['q'] ?? '') !== '' ? ['q' => $filters['q']] : [])) }}" class="btn-sm">View</a>
                                     @if (($scope['type'] ?? '') === 'state')
                                         <button type="button" class="btn-sm batch-delete-open"
                                             style="color:#dc2626;border-color:#fecaca;"

@@ -400,7 +400,16 @@
             </div>
             <div style="display:flex; align-items:center; gap:0.6rem; margin-left:auto;">
                 <h3 style="margin:0;">Members</h3>
-                <span class="muted" id="memberCount">{{ $totalMembers }} {{ Str::plural('member', $totalMembers) }}</span>
+                <span class="muted" id="memberCount">
+                    @if (($memberSearch ?? '') !== '')
+                        {{ count($visibleMembers ?? $members) }} matching {{ Str::plural('member', count($visibleMembers ?? $members)) }} of {{ $totalMembers }}
+                    @else
+                        {{ $totalMembers }} {{ Str::plural('member', $totalMembers) }}
+                    @endif
+                </span>
+                @if (($memberSearch ?? '') !== '')
+                    <a class="member-filter-clear" href="{{ route(auth()->user()->role === 'district_staff' ? 'staff.batches.show' : 'admin.batches.show', $batch->id) }}">Clear search</a>
+                @endif
             </div>
         </div>
         @if (auth()->user()->role === 'district_staff' && ! ($serviceModuleOn ?? false))
@@ -423,6 +432,7 @@
                     <th>Application no</th>
                     <th>Applicant</th>
                     <th>Phone</th>
+                    <th>Village</th>
                     <th>Stage</th>
                     <th>Business category</th>
                     <th>Services given</th>
@@ -430,7 +440,7 @@
                 </tr>
             </thead>
             <tbody>
-                @forelse ($members as $i => $m)
+                @forelse (($visibleMembers ?? $members) as $i => $m)
                     @php
                         $serviceSearch = collect($m['services'] ?? [])->map(fn ($s) => ($s['label'] ?? '').' '.($s['detail'] ?? ''))->implode(' ');
                     @endphp
@@ -442,6 +452,7 @@
                         <td data-label="Application no">{{ $m['application_no'] }}</td>
                         <td data-label="Applicant"><strong>{{ $m['applicant_name'] }}</strong></td>
                         <td data-label="Phone">{{ $m['phone'] ?: '—' }}</td>
+                        <td data-label="Village">{{ $m['village'] ?: '—' }}</td>
                         <td data-label="Stage">
                             <span class="chip
                                 @if($m['stage_key']==='seed') chip--teal
@@ -512,7 +523,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="8" style="padding:1.25rem; text-align:center; color:#64748b;">No members in this batch yet.</td>
+                        <td colspan="9" style="padding:1.25rem; text-align:center; color:#64748b;">{{ ($memberSearch ?? '') !== '' ? 'No members match this search in the batch.' : 'No members in this batch yet.' }}</td>
                     </tr>
                 @endforelse
             </tbody>

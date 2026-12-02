@@ -287,6 +287,7 @@ class BatchReadOnlyController extends Controller
                     'application_no' => (string) ($cfa?->application_no ?? ($row->cfa_submission_id ?? '')),
                     'applicant_name' => (string) ($cfa?->applicant_name ?? 'N/A'),
                     'phone' => (string) ($cfa?->phone ?? ''),
+                    'village' => trim((string) ($payload['village'] ?? $payload['village_name'] ?? $payload['gram'] ?? '')),
                     'source' => (string) ($cfa?->source ?? ''),
                     'legacy_application_id' => (int) ($payload['legacy_application_id'] ?? 0),
                     'legacy_phase1_id' => (int) ($payload['legacy_phase1_id'] ?? $payload['legacy_id'] ?? 0),
@@ -299,6 +300,19 @@ class BatchReadOnlyController extends Controller
             ->all();
 
         $members = $this->memberInterventions->attachServices($members);
+        $memberSearch = trim($request->string('q')->toString());
+        $visibleMembers = $members;
+        if ($memberSearch !== '') {
+            $needle = mb_strtolower($memberSearch);
+            $visibleMembers = array_values(array_filter($members, function (array $member) use ($needle): bool {
+                return str_contains(mb_strtolower(implode(' ', [
+                    $member['applicant_name'] ?? '',
+                    $member['phone'] ?? '',
+                    $member['application_no'] ?? '',
+                    $member['village'] ?? '',
+                ])), $needle);
+            }));
+        }
 
         $stageMix = ['seed' => 0, 'early' => 0, 'growth' => 0, 'unknown' => 0];
         $categoryMix = [];
@@ -316,6 +330,8 @@ class BatchReadOnlyController extends Controller
         return view('batches.read.show', [
             'batch' => $batch,
             'members' => $members,
+            'visibleMembers' => $visibleMembers,
+            'memberSearch' => $memberSearch,
             'stageMix' => $stageMix,
             'categoryMix' => $categoryMix,
             'hasCdoPdf' => $this->batches->hasCdoPdf($batch),
