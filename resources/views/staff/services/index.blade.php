@@ -474,7 +474,7 @@
             name="q"
             class="svc-input"
             value="{{ $filterSearch ?? '' }}"
-            placeholder="Search all fields (incubatee, application no, service, status)"
+            placeholder="Search all fields (incubatee, application no, mobile number, service, status)"
             autocomplete="off"
         >
         <select name="service_id" class="svc-select" onchange="this.form.submit()">
@@ -515,6 +515,7 @@
                         <tr>
                             <th class="svc-table__sr">Sr No</th>
                             <th>Incubatee</th>
+                            <th>Village</th>
                             <th>Service</th>
                             <th>Assigned by</th>
                             <th>Assigned SPOC</th>
@@ -537,6 +538,9 @@
                                 $fm = is_array($row) ? ($row['field_mis'] ?? null) : null;
                                 $fmModule = is_array($row) ? (string) ($row['field_mis_module'] ?? '') : '';
                                 $accel = is_array($row) ? ($row['acceleration'] ?? null) : null;
+                                $casePayload = is_array($case?->cfaSubmission?->payload ?? null) ? $case->cfaSubmission->payload : [];
+                                $legacyPreview = is_array($case?->legacyIncubateePreview ?? null) ? $case->legacyIncubateePreview : [];
+                                $village = trim((string) ($casePayload['village'] ?? $casePayload['village_name'] ?? $legacyPreview['village'] ?? $legacyPreview['village_name'] ?? $ml?->village ?? $accel?->village ?? ''));
                             @endphp
                             @if ($rowType === 'field_mis' && $fm && $fmModule !== '')
                             @php
@@ -575,6 +579,7 @@
                                     <strong>{{ $fmTitle }}</strong>
                                     <div class="svc-muted">{{ $fmDistrict }}</div>
                                 </td>
+                                <td>—</td>
                                 <td>{{ $fmServiceLabel }}</td>
                                 <td>{{ $assignedByName }}</td>
                                 <td class="svc-cell--approval">
@@ -648,6 +653,7 @@
                                         @if ($accel->district_name) · {{ $accel->district_name }} @endif
                                     </div>
                                 </td>
+                                <td>{{ $village !== '' ? $village : '—' }}</td>
                                 <td>
                                     Acceleration services (7.2)
                                     <span class="svc-muted">({{ (int) ($accel->items_count ?? 0) }} service{{ (int) ($accel->items_count ?? 0) === 1 ? '' : 's' }})</span>
@@ -726,6 +732,7 @@
                                         <div class="svc-muted">{{ $ml->application_no }}</div>
                                     @endif
                                 </td>
+                                <td>{{ $village !== '' ? $village : '—' }}</td>
                                 <td>{{ \App\Models\MarketLinkageSubmission::SERVICE_LIST_LABEL }} <span class="svc-muted">({{ $ml->partners->count() }} partner{{ $ml->partners->count() === 1 ? '' : 's' }})</span></td>
                                 <td>{{ $assignedByName }}</td>
                                 <td>
@@ -824,6 +831,7 @@
                                         <div class="svc-muted">{{ $lip['application_no'] }} <span style="color:#94a3b8;">(legacy)</span></div>
                                     @endif
                                 </td>
+                                <td>{{ $village !== '' ? $village : '—' }}</td>
                                 <td>
                                     @include('staff.services.partials.reap-listing-service-cell', ['case' => $case])
                                 </td>
