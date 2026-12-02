@@ -379,6 +379,13 @@
                             <td data-label="Batch">
                                 <a href="{{ route($routeShowName, $b->id) }}">{{ $b->name }}</a>
                                 <div class="muted">#{{ $b->id }}</div>
+                                @foreach (($b->matched_applicants ?? []) as $matchedApplicant)
+                                    <div class="muted" style="margin-top:0.3rem; line-height:1.45;">
+                                        {{ $matchedApplicant['name'] }}
+                                        · Mobile: {{ $matchedApplicant['phone'] !== '' ? $matchedApplicant['phone'] : 'Not recorded' }}
+                                        · Village: {{ $matchedApplicant['village'] !== '' ? $matchedApplicant['village'] : 'Not recorded' }}
+                                    </div>
+                                @endforeach
                             </td>
                             @if ($scope['type'] === 'state')
                                 <td data-label="Hub">{{ $b->hub?->name ?? '—' }}</td>

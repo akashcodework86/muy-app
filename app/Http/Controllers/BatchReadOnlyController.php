@@ -120,6 +120,49 @@ class BatchReadOnlyController extends Controller
             $b->cdo_pending = $this->batches->cdoIsPendingWithinWindow($b);
         }
 
+        if ($searchQ !== '' && $batchIds !== []) {
+            $matchedApplicants = collect();
+            $like = '%'.$searchQ.'%';
+
+            foreach ([OnboardingBatchCfa::class, OnboardingBatchDraftCfa::class] as $membershipModel) {
+                $membershipModel::query()
+                    ->with('cfaSubmission:id,application_no,applicant_name,phone,payload')
+                    ->whereIn('onboarding_batch_id', $batchIds)
+                    ->whereHas('cfaSubmission', function ($q) use ($like, $searchQ) {
+                        $q->where(function ($inner) use ($like, $searchQ) {
+                            $inner->where('applicant_name', 'like', $like)
+                                ->orWhere('phone', 'like', $like)
+                                ->orWhere('application_no', 'like', $like);
+                            if (ctype_digit($searchQ)) {
+                                $inner->orWhere('id', (int) $searchQ);
+                            }
+                        });
+                    })
+                    ->get(['onboarding_batch_id', 'cfa_submission_id'])
+                    ->each(function ($membership) use ($matchedApplicants) {
+                        $cfa = $membership->cfaSubmission;
+                        if (! $cfa) {
+                            return;
+                        }
+
+                        $payload = is_array($cfa->payload) ? $cfa->payload : [];
+                        $matchedApplicants->put($membership->onboarding_batch_id.'.'.$cfa->id, [
+                            'batch_id' => (int) $membership->onboarding_batch_id,
+                            'name' => (string) ($cfa->applicant_name ?: 'N/A'),
+                            'phone' => (string) ($cfa->phone ?? ''),
+                            'village' => trim((string) ($payload['village'] ?? $payload['village_name'] ?? $payload['gram'] ?? '')),
+                        ]);
+                    });
+            }
+
+            foreach ($batches as $b) {
+                $b->matched_applicants = $matchedApplicants
+                    ->where('batch_id', (int) $b->id)
+                    ->values()
+                    ->all();
+            }
+        }
+
         $totalsQuery = OnboardingBatch::query();
         if ($scope['type'] === 'hub') {
             $totalsQuery->where('hub_id', $scope['hub_id']);
