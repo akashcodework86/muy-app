@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\District;
 use App\Models\DistrictServiceSpoc;
+use App\Models\EventSeminarEntry;
 use App\Models\Hub;
 use App\Models\MarketLinkageSubmission;
 use App\Models\Service;
@@ -40,6 +41,8 @@ class StateStaffDashboardTest extends TestCase
             ->assertSee('Recent activity')
             ->assertSee('Assigned districts')
             ->assertDontSee('Quick actions')
+            ->assertSee('state-staff-sidebar__heading', false)
+            ->assertSee('State Staff')
             ->assertSee('Open approval queue')
             ->assertDontSee('Wait for the state admin to assign you one or more districts');
     }
@@ -49,6 +52,42 @@ class StateStaffDashboardTest extends TestCase
         $this->get(route('assets.state-staff-dashboard-banner'))
             ->assertOk()
             ->assertHeader('Content-Type', 'image/png');
+    }
+
+    public function test_state_staff_dashboard_rotates_recent_event_highlights(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'state_staff',
+            'is_active' => true,
+        ]);
+
+        EventSeminarEntry::query()->create([
+            'event_name' => 'First field event',
+            'event_date' => now()->subDay(),
+            'venue' => 'Dehradun',
+            'brief' => 'First event brief',
+            'photos_json' => ['first-event-photo.jpg'],
+            'submitted_by_user_id' => $user->id,
+            'submitted_by_name' => $user->name,
+        ]);
+        EventSeminarEntry::query()->create([
+            'event_name' => 'Second field event',
+            'event_date' => now()->subDays(2),
+            'venue' => 'Nainital',
+            'brief' => 'Second event brief',
+            'photos_json' => ['second-event-photo.jpg'],
+            'submitted_by_user_id' => $user->id,
+            'submitted_by_name' => $user->name,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('data-event-carousel', false)
+            ->assertSee('data-event-next', false)
+            ->assertSee('First field event')
+            ->assertSee('Second field event')
+            ->assertSee('setInterval');
     }
 
     public function test_dashboard_pending_and_approved_match_service_cases_queue(): void

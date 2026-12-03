@@ -2292,4 +2292,177 @@
         .admin-topbar__avatar,
         .admin-topbar__avatar--photo { width: 30px; height: 30px; }
     }
+
+    /* State Staff: compact top bar + dedicated, scrollable side navigation. */
+    body.admin-app-body--state-staff { --state-staff-sidebar-width: 17.25rem; }
+    .admin-topbar--state-staff {
+        z-index: 120;
+        min-height: 4.35rem;
+        border-radius: 0;
+        background: rgba(255,255,255,.96);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        box-shadow: 0 3px 14px rgba(15,42,68,.08);
+    }
+    .admin-topbar--state-staff .admin-topbar__inner {
+        min-height: 4.35rem;
+        flex-wrap: nowrap;
+        justify-content: space-between;
+        gap: .5rem 1rem;
+        padding: .45rem 1.1rem;
+    }
+    .admin-topbar--state-staff .admin-topbar__nav {
+        position: fixed;
+        z-index: 121;
+        top: 4.35rem;
+        bottom: 0;
+        left: 0;
+        display: flex;
+        width: var(--state-staff-sidebar-width);
+        max-height: calc(100vh - 4.35rem);
+        box-sizing: border-box;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        gap: .22rem;
+        margin: 0;
+        padding: 1rem .72rem 1.25rem;
+        overflow-x: hidden;
+        overflow-y: auto;
+        border-right: 1px solid #e0e7ef;
+        background: linear-gradient(180deg,#fff 0%,#f8fbfd 100%);
+        box-shadow: 8px 0 24px rgba(30,55,80,.07);
+        scrollbar-width: thin;
+        scrollbar-color: #cbd5e1 transparent;
+    }
+    .state-staff-sidebar__heading {
+        display: flex;
+        flex-direction: column;
+        gap: .12rem;
+        margin: 0 .45rem .65rem;
+        padding: .25rem .3rem .75rem;
+        border-bottom: 1px solid #e9eef4;
+        color: #334155;
+        font-size: .7rem;
+        font-weight: 850;
+        letter-spacing: .09em;
+        text-transform: uppercase;
+    }
+    .state-staff-sidebar__heading small {
+        color: #8a98aa;
+        font-size: .68rem;
+        font-weight: 600;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+    .admin-topbar--state-staff .admin-topbar__nav > .admin-topbar__link,
+    .admin-topbar--state-staff .admin-topbar__nav > .admin-topbar__details {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        flex: 0 0 auto;
+    }
+    .admin-topbar--state-staff .admin-topbar__nav > .admin-topbar__link,
+    .admin-topbar--state-staff .admin-topbar__nav > .admin-topbar__details > .admin-topbar__dropdown-trigger {
+        width: 100%;
+        min-height: 2.55rem;
+        box-sizing: border-box;
+        justify-content: flex-start;
+        gap: .65rem;
+        padding: .58rem .72rem;
+        border-radius: 10px;
+        color: #425466;
+        font-size: .82rem;
+        font-weight: 650;
+        text-align: left;
+        white-space: normal;
+    }
+    .admin-topbar--state-staff .admin-topbar__nav > .admin-topbar__link:hover,
+    .admin-topbar--state-staff .admin-topbar__nav > .admin-topbar__details > .admin-topbar__dropdown-trigger:hover {
+        background: #edf7f6;
+        color: #087f78;
+    }
+    .admin-topbar--state-staff .admin-topbar__nav > .admin-topbar__link.is-active,
+    .admin-topbar--state-staff .admin-topbar__nav > .admin-topbar__details > .admin-topbar__dropdown-trigger.is-active {
+        background: linear-gradient(110deg,#e8f8f5,#eaf0ff);
+        color: #075f5a;
+        box-shadow: inset 3px 0 #0d9488;
+    }
+    .admin-topbar--state-staff .admin-topbar__nav .admin-topbar__details { position: relative; }
+    .admin-topbar--state-staff .admin-topbar__nav .admin-topbar__dropdown-panel,
+    .admin-topbar--state-staff .admin-topbar__nav .admin-topbar__dropdown-subpanel {
+        display: none;
+        position: static !important;
+        width: auto;
+        min-width: 0;
+        max-width: none;
+        margin: .12rem 0 .25rem .55rem;
+        padding: .3rem .3rem .35rem .55rem;
+        border: 0;
+        border-left: 1px solid #d7e4e8;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+        transform: none;
+        opacity: 1;
+        visibility: visible;
+    }
+    .admin-topbar--state-staff .admin-topbar__nav .admin-topbar__details[open] > .admin-topbar__dropdown-panel,
+    .admin-topbar--state-staff .admin-topbar__nav .admin-topbar__dropdown-subgroup:hover > .admin-topbar__dropdown-subpanel {
+        display: block;
+    }
+    .admin-topbar--state-staff .admin-topbar__nav .admin-topbar__dropdown-item {
+        min-height: 2.25rem;
+        padding: .48rem .55rem;
+        border-radius: 8px;
+        color: #5d6c7d;
+        font-size: .76rem;
+    }
+    .admin-topbar--state-staff .admin-topbar__nav .admin-topbar__dropdown-item:hover,
+    .admin-topbar--state-staff .admin-topbar__nav .admin-topbar__dropdown-item.is-active {
+        background: #edf7f6;
+        color: #087f78;
+    }
+    .admin-topbar--state-staff .admin-topbar__nav .admin-topbar__dropdown-kicker {
+        margin: .25rem .45rem .2rem;
+        color: #93a0ae;
+        font-size: .61rem;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+    }
+    body.admin-app-body--state-staff .admin-main,
+    body.admin-app-body--state-staff .muy-footer {
+        width: calc(100% - var(--state-staff-sidebar-width));
+        max-width: calc(100% - var(--state-staff-sidebar-width));
+        margin-left: var(--state-staff-sidebar-width);
+    }
+    .admin-topbar--state-staff .admin-topbar__hamburger { display: none; }
+    @media (max-width: 768px) {
+        .admin-topbar--state-staff .admin-topbar__inner {
+            min-height: 4rem;
+            flex-wrap: nowrap;
+            padding: .4rem .65rem;
+        }
+        .admin-topbar--state-staff .admin-topbar__hamburger { display: inline-flex; }
+        .admin-topbar--state-staff .admin-topbar__nav {
+            top: 4rem;
+            bottom: 0;
+            width: min(var(--state-staff-sidebar-width), 88vw);
+            max-height: calc(100vh - 4rem);
+            transform: translateX(-105%);
+            visibility: hidden;
+            transition: transform .22s ease, visibility .22s ease;
+        }
+        .admin-topbar--state-staff .admin-topbar__nav.is-open {
+            display: flex;
+            transform: translateX(0);
+            visibility: visible;
+        }
+        body.admin-app-body--state-staff .admin-main,
+        body.admin-app-body--state-staff .muy-footer {
+            width: 100%;
+            max-width: 100%;
+            margin-left: 0;
+        }
+    }
 </style>

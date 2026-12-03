@@ -58,14 +58,16 @@ class DashboardController extends Controller
                 ->values();
 
             $stats = $spocQueueStats->forSpoc($user);
-            $featuredEvent = null;
+            $featuredEvents = collect();
             if (Schema::hasTable('event_seminar_entries')) {
-                $featuredEvent = EventSeminarEntry::query()
+                $featuredEvents = EventSeminarEntry::query()
                     ->orderByDesc('event_date')
                     ->orderByDesc('id')
-                    ->limit(12)
+                    ->limit(24)
                     ->get(['id', 'event_name', 'event_date', 'venue', 'photos_json'])
-                    ->first(fn (EventSeminarEntry $event): bool => count((array) $event->photos_json) > 0);
+                    ->filter(fn (EventSeminarEntry $event): bool => count((array) $event->photos_json) > 0)
+                    ->take(6)
+                    ->values();
             }
 
             return view('dashboards.state-staff', [
@@ -77,7 +79,7 @@ class DashboardController extends Controller
                 'districtSnapshots' => $spocQueueStats->districtSnapshot($user, $spocDistricts),
                 'workloadDays' => $spocQueueStats->workloadThisWeek($user),
                 'recentServiceCaseActivity' => $spocQueueStats->recentServiceCaseActivity($user),
-                'featuredEvent' => $featuredEvent,
+                'featuredEvents' => $featuredEvents,
                 'canSubmitSocialMediaPost' => \App\Support\SocialMediaPostAccess::canSubmit($user),
             ]);
         }

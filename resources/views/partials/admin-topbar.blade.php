@@ -469,7 +469,7 @@
     // Helper to render an icon as a labelled wrapper span (keeps markup short below).
     $i = fn ($key) => '<span class="admin-topbar__link-ico" aria-hidden="true">'.($ico[$key] ?? '').'</span>';
 @endphp
-<header class="admin-topbar @if ($showHubNav) admin-topbar--hub @endif @if ($showStaffNav) admin-topbar--staff @endif @if ($showIncubateeNav) admin-topbar--incubatee @endif">
+<header class="admin-topbar @if ($showHubNav) admin-topbar--hub @endif @if ($showStaffNav) admin-topbar--staff @endif @if ($showStateStaffNav) admin-topbar--state-staff @endif @if ($showIncubateeNav) admin-topbar--incubatee @endif">
     <div class="admin-topbar__inner @if ($showHubNav) admin-topbar__inner--hub @endif @if ($showStaffNav) admin-topbar__inner--staff @endif">
         <a href="{{ route('dashboard') }}" class="admin-brand @if ($showHubNav) admin-brand--hub @endif @if ($showStaffNav) admin-brand--staff @endif" title="Mukhyamantri Udyamshala Yojana">
             <span class="admin-brand__logo-wrap">
@@ -906,6 +906,7 @@
 
         @if ($showStateStaffNav)
         <nav class="admin-topbar__nav" aria-label="State staff">
+            <div class="state-staff-sidebar__heading"><span>State Staff</span><small>Navigation</small></div>
             <a href="{{ route('dashboard') }}" class="admin-topbar__link @if ($activeNav === 'dashboard') is-active @endif">
                 {!! $i('dashboard') !!}<span class="admin-topbar__link-text">Dashboard</span>
             </a>

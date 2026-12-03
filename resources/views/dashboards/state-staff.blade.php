@@ -9,7 +9,6 @@
     $overdue = (int) ($overduePending ?? 0);
     $approved = (int) ($approvedByYou ?? 0);
     $districtCount = $spocDistricts->count();
-    $featuredEventPhoto = $featuredEvent?->photos_json[0] ?? null;
     $workloadMax = max(1, collect($workloadDays ?? [])->flatMap(fn ($day) => [$day['pending'], $day['approved']])->max() ?? 0);
 @endphp
 
@@ -277,12 +276,21 @@
     .ss-queue-summary div { min-width: 0; }
     .ss-queue-summary strong { display: block; color: var(--ss-text); font-size: 1.05rem; }
     .ss-queue-summary span { color: var(--ss-muted); font-size: .68rem; }
-    .ss-event-card { position: relative; display: block; width: 100%; height: 13rem; overflow: hidden; border-radius: 0 0 var(--ss-radius) var(--ss-radius); background: linear-gradient(135deg,#e7f8f6,#e9efff); }
+    .ss-event-carousel { position: relative; height: 13rem; overflow: hidden; border-radius: 0 0 var(--ss-radius) var(--ss-radius); background: linear-gradient(135deg,#e7f8f6,#e9efff); }
+    .ss-event-card { position: relative; display: none; width: 100%; height: 13rem; overflow: hidden; background: linear-gradient(135deg,#e7f8f6,#e9efff); }
+    .ss-event-card.is-active { display: block; animation: ss-event-enter .45s ease both; }
+    @keyframes ss-event-enter { from { opacity: .55; transform: scale(1.015); } to { opacity: 1; transform: scale(1); } }
     .ss-event-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .ss-event-card__placeholder { display: grid; height: 13rem; place-items: center; color: #168c84; font-size: 2.5rem; }
     .ss-event-card__overlay { position: absolute; inset: auto 0 0; padding: 2.6rem .9rem .85rem; color: #fff; background: linear-gradient(180deg,transparent,rgba(9,25,46,.82)); }
     .ss-event-card__overlay strong { display: block; font-size: .92rem; line-height: 1.3; }
     .ss-event-card__overlay span { display: block; margin-top: .28rem; font-size: .72rem; opacity: .92; }
+    .ss-event-controls { position: absolute; inset: .55rem .55rem auto; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+    .ss-event-controls button { display: grid; width: 2rem; height: 2rem; place-items: center; border: 1px solid rgba(255,255,255,.7); border-radius: 50%; color: #fff; background: rgba(17,31,50,.48); cursor: pointer; pointer-events: auto; }
+    .ss-event-controls button:hover { background: rgba(17,31,50,.78); }
+    .ss-event-dots { position: absolute; right: .75rem; bottom: .62rem; display: flex; gap: .35rem; }
+    .ss-event-dots button { width: .45rem; height: .45rem; padding: 0; border: 0; border-radius: 999px; background: rgba(255,255,255,.55); cursor: pointer; }
+    .ss-event-dots button[aria-current="true"] { width: 1rem; background: #fff; }
     .ss-event-empty { padding: .9rem 1rem; color: var(--ss-muted); font-size: .78rem; line-height: 1.5; }
     .ss-kpi-link { display: block; color: inherit; text-decoration: none; }
     .ss-kpi-link:focus-visible { outline: 3px solid #4f46e5; outline-offset: 3px; border-radius: 16px; }
@@ -441,11 +449,26 @@
                 <div><h2>Field highlights</h2><p>Recent event / seminar entry</p></div>
                 <a href="{{ route('event-seminars.index') }}" class="ss-quick-link__more">View all</a>
             </div>
-            @if ($featuredEvent && $featuredEventPhoto)
-                <a class="ss-event-card" href="{{ route('event-seminars.photo', [$featuredEvent, 0]) }}" target="_blank" rel="noopener" aria-label="Open photo for {{ $featuredEvent->event_name }}">
-                    <img src="{{ route('event-seminars.photo', [$featuredEvent, 0]) }}" alt="{{ $featuredEvent->event_name }}" loading="lazy">
-                    <span class="ss-event-card__overlay"><strong>{{ $featuredEvent->event_name }}</strong><span><i class="fa-solid fa-location-dot"></i> {{ $featuredEvent->venue }} · {{ $featuredEvent->event_date?->format('d M Y') }}</span></span>
-                </a>
+            @if ($featuredEvents->isNotEmpty())
+                <div class="ss-event-carousel" data-event-carousel aria-label="Recent event highlights" aria-roledescription="carousel">
+                    @foreach ($featuredEvents as $index => $event)
+                        <a class="ss-event-card {{ $index === 0 ? 'is-active' : '' }}" data-event-slide href="{{ route('event-seminars.photo', [$event, 0]) }}" target="_blank" rel="noopener" aria-label="Open photo for {{ $event->event_name }}" aria-hidden="{{ $index === 0 ? 'false' : 'true' }}">
+                            <img src="{{ route('event-seminars.photo', [$event, 0]) }}" alt="{{ $event->event_name }}" loading="{{ $index === 0 ? 'eager' : 'lazy' }}">
+                            <span class="ss-event-card__overlay"><strong>{{ $event->event_name }}</strong><span><i class="fa-solid fa-location-dot"></i> {{ $event->venue }} · {{ $event->event_date?->format('d M Y') }}</span></span>
+                        </a>
+                    @endforeach
+                    @if ($featuredEvents->count() > 1)
+                        <div class="ss-event-controls" aria-label="Event highlight controls">
+                            <button type="button" data-event-prev aria-label="Previous event"><i class="fa-solid fa-chevron-left"></i></button>
+                            <button type="button" data-event-next aria-label="Next event"><i class="fa-solid fa-chevron-right"></i></button>
+                        </div>
+                        <div class="ss-event-dots" aria-label="Select event">
+                            @foreach ($featuredEvents as $index => $event)
+                                <button type="button" data-event-dot="{{ $index }}" aria-label="Show event {{ $index + 1 }}" aria-current="{{ $index === 0 ? 'true' : 'false' }}"></button>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
             @else
                 <div class="ss-event-empty"><i class="fa-regular fa-images" style="font-size:1.2rem;color:#079b91"></i><br>No event photo is available yet. Saved event photos will appear here.</div>
             @endif
@@ -519,4 +542,40 @@
         </aside>
     </div>
 </div>
+@push('scripts')
+<script>
+(function () {
+    document.querySelectorAll('[data-event-carousel]').forEach(function (carousel) {
+        var slides = Array.prototype.slice.call(carousel.querySelectorAll('[data-event-slide]'));
+        var dots = Array.prototype.slice.call(carousel.querySelectorAll('[data-event-dot]'));
+        if (slides.length < 2) return;
+        var current = 0;
+        var timer = null;
+        function show(index) {
+            current = (index + slides.length) % slides.length;
+            slides.forEach(function (slide, i) {
+                var active = i === current;
+                slide.classList.toggle('is-active', active);
+                slide.setAttribute('aria-hidden', active ? 'false' : 'true');
+            });
+            dots.forEach(function (dot, i) { dot.setAttribute('aria-current', i === current ? 'true' : 'false'); });
+        }
+        function stop() { if (timer) window.clearInterval(timer); timer = null; }
+        function start() {
+            stop();
+            if (!document.hidden) timer = window.setInterval(function () { show(current + 1); }, 6000);
+        }
+        carousel.querySelector('[data-event-prev]')?.addEventListener('click', function () { show(current - 1); start(); });
+        carousel.querySelector('[data-event-next]')?.addEventListener('click', function () { show(current + 1); start(); });
+        dots.forEach(function (dot) { dot.addEventListener('click', function () { show(Number(dot.getAttribute('data-event-dot'))); start(); }); });
+        carousel.addEventListener('mouseenter', stop);
+        carousel.addEventListener('mouseleave', start);
+        carousel.addEventListener('focusin', stop);
+        carousel.addEventListener('focusout', start);
+        document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); else start(); });
+        start();
+    });
+}());
+</script>
+@endpush
 @endsection
