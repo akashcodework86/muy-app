@@ -9,11 +9,8 @@
     $overdue = (int) ($overduePending ?? 0);
     $approved = (int) ($approvedByYou ?? 0);
     $districtCount = $spocDistricts->count();
-    $queueTotal = $pending + $approved;
-    $pendingShare = $queueTotal > 0 ? round(($pending / $queueTotal) * 100, 1) : 0;
-    $approvedShare = $queueTotal > 0 ? round(($approved / $queueTotal) * 100, 1) : 0;
-    $overdueShare = $queueTotal > 0 ? round(($overdue / $queueTotal) * 100, 1) : 0;
     $featuredEventPhoto = $featuredEvent?->photos_json[0] ?? null;
+    $workloadMax = max(1, collect($workloadDays ?? [])->flatMap(fn ($day) => [$day['pending'], $day['approved']])->max() ?? 0);
 @endphp
 
 <style>
@@ -291,6 +288,39 @@
     .ss-kpi-link:focus-visible { outline: 3px solid #4f46e5; outline-offset: 3px; border-radius: 16px; }
     .ss-quick-link__more { color: var(--ss-teal-dark); font-size: .74rem; font-weight: 800; text-decoration: none; white-space: nowrap; }
     .ss-quick-link__more:hover { text-decoration: underline; }
+    .ss-workload { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .55rem; height: 8rem; align-items: end; border-bottom: 1px solid #dfe7f1; padding: .5rem .1rem 0; }
+    .ss-workload__day { display: grid; grid-template-rows: 1fr auto; gap: .45rem; height: 100%; text-align: center; color: var(--ss-muted); font-size: .67rem; }
+    .ss-workload__bars { display: flex; align-items: end; justify-content: center; gap: .22rem; min-height: 0; border-bottom: 1px solid #eef1f5; background: repeating-linear-gradient(to bottom, transparent 0, transparent 24%, #f1f4f8 25%); }
+    .ss-workload__bar { width: min(28%,1.05rem); min-height: 2px; border-radius: 4px 4px 0 0; }
+    .ss-workload__bar--pending { background: linear-gradient(180deg,#64a5ff,#3b82f6); }
+    .ss-workload__bar--approved { background: linear-gradient(180deg,#5ac9a2,#16a878); }
+    .ss-legend { display: flex; justify-content: center; gap: 1rem; margin-top: .8rem; color: #667085; font-size: .7rem; }
+    .ss-legend span { display: inline-flex; gap: .35rem; align-items: center; }
+    .ss-legend i { width: .55rem; height: .55rem; display: inline-block; border-radius: 2px; background: #3b82f6; }
+    .ss-legend .approved { background: #16a878; }
+    .ss-table-wrap { overflow-x: auto; }
+    .ss-table { width: 100%; border-collapse: collapse; font-size: .72rem; }
+    .ss-table th, .ss-table td { padding: .48rem .35rem; border-bottom: 1px solid #edf1f6; text-align: left; white-space: nowrap; }
+    .ss-table th { color: #667085; font-size: .63rem; text-transform: uppercase; letter-spacing: .035em; }
+    .ss-table td:first-child { color: #344054; font-weight: 750; }
+    .ss-pill { display: inline-block; min-width: 1.7rem; padding: .18rem .42rem; border-radius: 999px; text-align: center; font-weight: 800; }
+    .ss-pill--pending { color: #3156c9; background: #e7edff; }
+    .ss-pill--overdue { color: #c24132; background: #ffe5e1; }
+    .ss-pill--approved { color: #137a4b; background: #dcfce7; }
+    .ss-progress { display: inline-block; width: 3.2rem; height: .36rem; margin-right: .25rem; vertical-align: middle; overflow: hidden; border-radius: 999px; background: #e8edf4; }
+    .ss-progress i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#0b9b91,#16a878); }
+    .ss-attention-list, .ss-activity-list { display: grid; gap: .6rem; }
+    .ss-attention-item { display: grid; grid-template-columns: 2rem 1fr auto; align-items: center; gap: .65rem; padding: .62rem; border: 1px solid #e8edf3; border-radius: 12px; }
+    .ss-attention-icon { display: grid; width: 2rem; height: 2rem; place-items: center; border-radius: 9px; color: #dc4c3f; background: #fff0ed; }
+    .ss-attention-item--pending .ss-attention-icon { color: #d97706; background: #fff7e8; }
+    .ss-attention-item strong, .ss-activity-item strong { display: block; font-size: .76rem; }
+    .ss-attention-item small, .ss-activity-item small { display: block; margin-top: .12rem; color: var(--ss-muted); font-size: .68rem; line-height: 1.35; }
+    .ss-attention-item .ss-btn { min-height: 2rem; padding: .4rem .58rem; font-size: .68rem; }
+    .ss-all-clear { padding: .9rem; border: 1px solid #ccece8; border-radius: 12px; color: #087b70; background: #f0fdfa; font-size: .79rem; }
+    .ss-activity-item { position: relative; display: grid; grid-template-columns: 1.3rem 1fr; gap: .55rem; padding-bottom: .55rem; }
+    .ss-activity-item:not(:last-child)::before { position: absolute; left: .38rem; top: .85rem; bottom: -.05rem; width: 1px; background: #d8e9e7; content: ''; }
+    .ss-activity-dot { position: relative; z-index: 1; width: .65rem; height: .65rem; margin: .15rem auto 0; border: 2px solid #fff; border-radius: 50%; background: #14a38f; box-shadow: 0 0 0 1px #a8ded6; }
+    .ss-activity-meta { color: #8490a4; font-size: .63rem; white-space: nowrap; }
 
     @media (max-width: 1100px) {
         .ss-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -353,40 +383,55 @@
     <section class="ss-insights" aria-label="SPOC insights">
         <article class="ss-panel ss-insight-panel">
             <div class="ss-panel__head">
-                <div><h2>Approval queue mix</h2><p>Live counts across your assigned districts</p></div>
-                <i class="fa-solid fa-chart-simple" style="color:#4f46e5" aria-hidden="true"></i>
+                <div><h2>Workload this week</h2><p>Service-case activity across the last five working days</p></div>
+                <i class="fa-solid fa-chart-column" style="color:#4f46e5" aria-hidden="true"></i>
             </div>
             <div class="ss-panel__body">
-                <div class="ss-queue-chart" role="img" aria-label="{{ number_format($pending) }} pending approvals, {{ number_format($overdue) }} overdue and {{ number_format($approved) }} approved">
-                    <div class="ss-queue-chart__row"><span>Pending</span><div class="ss-queue-chart__track"><div class="ss-queue-chart__fill" style="width: {{ $pendingShare }}%"></div></div><strong>{{ number_format($pending) }}</strong></div>
-                    <div class="ss-queue-chart__row"><span>Overdue</span><div class="ss-queue-chart__track"><div class="ss-queue-chart__fill ss-queue-chart__fill--overdue" style="width: {{ $overdueShare }}%"></div></div><strong>{{ number_format($overdue) }}</strong></div>
-                    <div class="ss-queue-chart__row"><span>Approved</span><div class="ss-queue-chart__track"><div class="ss-queue-chart__fill ss-queue-chart__fill--approved" style="width: {{ $approvedShare }}%"></div></div><strong>{{ number_format($approved) }}</strong></div>
-                </div>
-                <div class="ss-queue-summary">
-                    <div><strong>{{ number_format($districtCount) }}</strong><span>Assigned districts</span></div>
-                    <div><strong>{{ number_format($pending) }}</strong><span>Need a decision</span></div>
-                    <div><strong>{{ number_format($overdue) }}</strong><span>Past SLA</span></div>
-                </div>
+                @if (collect($workloadDays ?? [])->isNotEmpty())
+                    <div class="ss-workload" role="img" aria-label="Pending submissions and approvals by day for the last five working days">
+                        @foreach ($workloadDays as $day)
+                            <div class="ss-workload__day" title="{{ $day['date'] }}: {{ $day['pending'] }} pending submissions, {{ $day['approved'] }} approvals">
+                                <div class="ss-workload__bars">
+                                    <span class="ss-workload__bar ss-workload__bar--pending" style="height:{{ max(2, ($day['pending'] / $workloadMax) * 100) }}%" aria-label="{{ $day['pending'] }} pending"></span>
+                                    <span class="ss-workload__bar ss-workload__bar--approved" style="height:{{ max(2, ($day['approved'] / $workloadMax) * 100) }}%" aria-label="{{ $day['approved'] }} approved"></span>
+                                </div>
+                                <span>{{ $day['date'] }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                    <div class="ss-legend"><span><i></i>Pending submissions</span><span><i class="approved"></i>Approved</span></div>
+                @else
+                    <div class="ss-empty">No districts are assigned, so there is no workload activity to display.</div>
+                @endif
             </div>
         </article>
 
         <article class="ss-panel ss-insight-panel">
             <div class="ss-panel__head">
-                <div><h2>District snapshot</h2><p>Your current SPOC coverage</p></div>
+                <div><h2>District snapshot</h2><p>Live queue status by assigned district</p></div>
                 <i class="fa-solid fa-map-location-dot" style="color:#079b91" aria-hidden="true"></i>
             </div>
             <div class="ss-panel__body">
                 @if ($spocDistricts->isEmpty())
                     <div class="ss-empty"><strong>No district assigned.</strong><br>Ask the state admin to map at least one district to your account.</div>
                 @else
-                    <div class="ss-district-list">
-                        @foreach ($spocDistricts as $district)
-                            <span class="ss-district" title="{{ $district->hub?->name ? $district->hub->name.' Hub' : 'Assigned district' }}">
-                                <i class="fa-solid fa-location-dot"></i> {{ $district->name }}
-                            </span>
-                        @endforeach
+                    <div class="ss-table-wrap">
+                        <table class="ss-table">
+                            <thead><tr><th>District</th><th>Pending</th><th>Overdue</th><th>Approved</th><th>Approved share</th></tr></thead>
+                            <tbody>
+                            @foreach ($districtSnapshots as $snapshot)
+                                <tr>
+                                    <td>{{ $snapshot['name'] }}</td>
+                                    <td><span class="ss-pill ss-pill--pending">{{ number_format($snapshot['pending']) }}</span></td>
+                                    <td><span class="ss-pill ss-pill--overdue">{{ number_format($snapshot['overdue']) }}</span></td>
+                                    <td><span class="ss-pill ss-pill--approved">{{ number_format($snapshot['approved']) }}</span></td>
+                                    <td><span class="ss-progress"><i style="width:{{ $snapshot['approved_percent'] }}%"></i></span>{{ $snapshot['approved_percent'] }}%</td>
+                                </tr>
+                            @endforeach
+                            </tbody>
+                        </table>
                     </div>
-                    <div class="ss-note"><i class="fa-solid fa-circle-info"></i><span>Approval totals include service cases, market linkages and any assigned MIS approval work.</span></div>
+                    <div class="ss-note"><i class="fa-solid fa-circle-info"></i><span>Approved share = approved ÷ (pending + approved). District rows include service cases, market linkages and assigned MIS approvals; acceleration approvals are included in the overall totals above.</span></div>
                 @endif
             </div>
         </article>
@@ -411,43 +456,66 @@
         <section class="ss-panel">
             <div class="ss-panel__head">
                 <div>
-                    <h2>Your approval queue</h2>
-                    <p>Start with overdue cases, then review the remaining pending submissions.</p>
+                    <h2>Needs attention</h2>
+                    <p>Action required to keep cases on track.</p>
                 </div>
+                <i class="fa-solid fa-triangle-exclamation" style="color:#f97316" aria-hidden="true"></i>
             </div>
-            <div class="ss-panel__body">
+            <div class="ss-panel__body ss-attention-list">
+                @if ($overdue > 0)
+                    <div class="ss-attention-item">
+                        <span class="ss-attention-icon"><i class="fa-regular fa-clock"></i></span>
+                        <span><strong>{{ number_format($overdue) }} {{ \Illuminate\Support\Str::plural('case', $overdue) }} overdue beyond SLA</strong><small>Review and take a decision at the earliest.</small></span>
+                        <a href="{{ route('spoc.service-cases.index', ['status' => 'pending_approval']) }}" class="ss-btn ss-btn--secondary">Review cases <i class="fa-solid fa-arrow-right"></i></a>
+                    </div>
+                @endif
                 @if ($pending > 0)
-                    <div class="ss-queue-callout {{ $overdue > 0 ? 'ss-queue-callout--urgent' : '' }}">
-                        <div class="ss-queue-number">{{ number_format($overdue > 0 ? $overdue : $pending) }}</div>
-                        <div class="ss-queue-copy">
-                            @if ($overdue > 0)
-                                <strong>{{ $overdue === 1 ? 'Overdue case needs attention' : 'Overdue cases need attention' }}</strong>
-                                <span>These cases have crossed their SLA deadline. Review them before the rest of the queue.</span>
-                            @else
-                                <strong>{{ $pending === 1 ? 'Case ready for review' : 'Cases ready for review' }}</strong>
-                                <span>No overdue cases right now. Continue with the pending approval queue.</span>
-                            @endif
-                        </div>
-                        <a href="{{ route('spoc.service-cases.index') }}" class="ss-btn ss-btn--primary">Review now <i class="fa-solid fa-arrow-right"></i></a>
+                    <div class="ss-attention-item ss-attention-item--pending">
+                        <span class="ss-attention-icon"><i class="fa-regular fa-folder-open"></i></span>
+                        <span><strong>{{ number_format($pending) }} {{ \Illuminate\Support\Str::plural('case', $pending) }} pending in approval queue</strong><small>Verify details and approve or return with comments.</small></span>
+                        <a href="{{ route('spoc.service-cases.index', ['status' => 'pending_approval']) }}" class="ss-btn ss-btn--secondary">Open queue <i class="fa-solid fa-arrow-right"></i></a>
                     </div>
-                @else
-                    <div class="ss-queue-callout">
-                        <div class="ss-queue-number"><i class="fa-solid fa-check"></i></div>
-                        <div class="ss-queue-copy">
-                            <strong>Your queue is clear</strong>
-                            <span>There are no service cases waiting for your approval at the moment.</span>
-                        </div>
-                        <a href="{{ route('spoc.service-cases.index') }}" class="ss-btn ss-btn--secondary">View queue</a>
-                    </div>
+                @endif
+                @if ($overdue === 0 && $pending === 0)
+                    <div class="ss-all-clear"><i class="fa-solid fa-circle-check"></i> No pending or overdue items in your assigned queue.</div>
                 @endif
                 <div class="ss-note">
                     <i class="fa-solid fa-circle-info"></i>
-                    <span>You can approve, send back with remarks or reject a case from the approval queue. Counts include your assigned districts.</span>
+                    <span>Counts reflect all approval work currently assigned to this State Staff account.</span>
                 </div>
             </div>
         </section>
 
         <aside class="ss-stack">
+            <section class="ss-panel">
+                <div class="ss-panel__head">
+                    <div><h3>Recent activity</h3><p>Latest service-case activity in your districts</p></div>
+                    <i class="fa-solid fa-layer-group" style="color:#079b91" aria-hidden="true"></i>
+                </div>
+                <div class="ss-panel__body ss-activity-list">
+                    @forelse ($recentServiceCaseActivity as $activity)
+                        @php
+                            $activityLabel = match ($activity->action) {
+                                'submitted_pending_approval' => 'Service case submitted for approval',
+                                'submitted_auto_approved' => 'Service case auto-approved',
+                                'spoc_approved' => 'Service case approved',
+                                'spoc_sent_back' => 'Service case sent back',
+                                'spoc_rejected' => 'Service case rejected',
+                                default => \Illuminate\Support\Str::headline(str_replace('_', ' ', $activity->action)),
+                            };
+                            $case = $activity->serviceCase;
+                            $applicant = $case?->cfaSubmission?->applicant_name ?: 'Applicant record';
+                            $districtName = $case?->cfaSubmission?->district?->name;
+                        @endphp
+                        <div class="ss-activity-item">
+                            <span class="ss-activity-dot"></span>
+                            <span><strong>{{ $activityLabel }}</strong><small>{{ $applicant }}{{ $case?->service?->name ? ' · '.$case->service->name : '' }}{{ $districtName ? ' · '.$districtName : '' }}</small><span class="ss-activity-meta">{{ $activity->created_at?->diffForHumans() }}{{ $activity->user?->name ? ' · '.$activity->user->name : '' }}</span></span>
+                        </div>
+                    @empty
+                        <div class="ss-all-clear">No recent service-case activity is recorded for your districts.</div>
+                    @endforelse
+                </div>
+            </section>
             <section class="ss-panel">
                 <div class="ss-panel__head">
                     <div><h3>Quick actions</h3><p>Frequently used workspaces</p></div>

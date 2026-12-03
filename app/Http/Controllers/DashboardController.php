@@ -74,6 +74,9 @@ class DashboardController extends Controller
                 'pendingApprovals' => $stats['pending'],
                 'overduePending' => $stats['overdue'],
                 'approvedByYou' => $stats['approved'],
+                'districtSnapshots' => $spocQueueStats->districtSnapshot($user, $spocDistricts),
+                'workloadDays' => $spocQueueStats->workloadThisWeek($user),
+                'recentServiceCaseActivity' => $spocQueueStats->recentServiceCaseActivity($user),
                 'featuredEvent' => $featuredEvent,
                 'canSubmitSocialMediaPost' => \App\Support\SocialMediaPostAccess::canSubmit($user),
             ]);

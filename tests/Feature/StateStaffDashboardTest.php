@@ -9,6 +9,7 @@ use App\Models\MarketLinkageSubmission;
 use App\Models\Service;
 use App\Models\ServiceCase;
 use App\Models\ServiceCategory;
+use App\Models\ServiceCaseEvent;
 use App\Models\User;
 use App\Services\AppSettingsService;
 use App\Services\SpocApprovalQueueStatsService;
@@ -32,10 +33,11 @@ class StateStaffDashboardTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Welcome back, State SPOC')
-            ->assertSee('Your approval queue')
-            ->assertSee('Approval queue mix')
+            ->assertSee('Needs attention')
+            ->assertSee('Workload this week')
             ->assertSee('District snapshot')
             ->assertSee('Field highlights')
+            ->assertSee('Recent activity')
             ->assertSee('Assigned districts')
             ->assertSee('Quick actions')
             ->assertSee('Open approval queue')
@@ -102,6 +104,17 @@ class StateStaffDashboardTest extends TestCase
             'approved_at' => now(),
         ])->save();
 
+        ServiceCaseEvent::query()->create([
+            'service_case_id' => $pendingCase->id,
+            'user_id' => $staff->id,
+            'action' => 'submitted_pending_approval',
+        ]);
+        ServiceCaseEvent::query()->create([
+            'service_case_id' => $approvedBySpoc->id,
+            'user_id' => $spoc->id,
+            'action' => 'spoc_approved',
+        ]);
+
         if (MarketLinkageSubmission::supportsWorkflow()) {
             MarketLinkageSubmission::query()->create([
                 'submitted_by_user_id' => $staff->id,
@@ -146,6 +159,11 @@ class StateStaffDashboardTest extends TestCase
         }
         $this->assertSame($expectedApproved, $stats['approved']);
 
+        $snapshot = app(SpocApprovalQueueStatsService::class)->districtSnapshot($spoc, collect([$district]))->first();
+        $this->assertSame($expectedPending, $snapshot['pending']);
+        $this->assertSame($expectedApproved, $snapshot['approved']);
+        $this->assertSame(0, $snapshot['overdue']);
+
         $this->actingAs($spoc)
             ->get(route('dashboard'))
             ->assertOk()
@@ -153,7 +171,9 @@ class StateStaffDashboardTest extends TestCase
             ->assertSee('Approved', false)
             ->assertDontSee('Approved by you', false)
             ->assertSee('>'.number_format($expectedPending).'<', false)
-            ->assertSee('>'.number_format($expectedApproved).'<', false);
+            ->assertSee('>'.number_format($expectedApproved).'<', false)
+            ->assertSee('Service case submitted for approval')
+            ->assertSee('Dashboard Applicant SC-DASH-P1');
 
         $this->actingAs($spoc)
             ->get(route('spoc.service-cases.index'))
