@@ -9,6 +9,11 @@
     $overdue = (int) ($overduePending ?? 0);
     $approved = (int) ($approvedByYou ?? 0);
     $districtCount = $spocDistricts->count();
+    $queueTotal = $pending + $approved;
+    $pendingShare = $queueTotal > 0 ? round(($pending / $queueTotal) * 100, 1) : 0;
+    $approvedShare = $queueTotal > 0 ? round(($approved / $queueTotal) * 100, 1) : 0;
+    $overdueShare = $queueTotal > 0 ? round(($overdue / $queueTotal) * 100, 1) : 0;
+    $featuredEventPhoto = $featuredEvent?->photos_json[0] ?? null;
 @endphp
 
 <style>
@@ -33,19 +38,24 @@
         font-family: 'DM Sans', system-ui, sans-serif;
     }
     .ss-welcome {
+        position: relative;
+        isolation: isolate;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 1rem;
         padding: 1.2rem 1.35rem;
         margin-bottom: 1rem;
+        min-height: 10rem;
         border: 1px solid rgba(7, 155, 145, 0.18);
         border-radius: var(--ss-radius);
-        background:
-            radial-gradient(circle at 95% 0%, rgba(37, 99, 235, 0.12), transparent 34%),
-            linear-gradient(120deg, #ffffff 0%, #f0fdfa 100%);
+        background-color: #e7f8fd;
+        background-image: linear-gradient(90deg, rgba(255,255,255,.98) 0%, rgba(247,253,255,.96) 37%, rgba(241,250,255,.64) 56%, rgba(231,248,253,.12) 100%), url('{{ asset('images/state-staff-himalaya-banner.png') }}');
+        background-size: cover;
+        background-position: center 54%;
         box-shadow: var(--ss-shadow);
     }
+    .ss-welcome__copy, .ss-actions { position: relative; z-index: 1; }
     .ss-eyebrow {
         margin: 0 0 0.3rem;
         color: var(--ss-teal-dark);
@@ -146,6 +156,15 @@
         letter-spacing: -0.05em;
     }
     .ss-kpi--warning .ss-kpi__value { color: var(--ss-amber); }
+    .ss-kpi--blue { border-color: #c7d7fe; background: linear-gradient(145deg, #fff, #f5f8ff); }
+    .ss-kpi--blue .ss-kpi__icon { color: #3156c9; background: #e7edff; }
+    .ss-kpi--blue::after { background: rgba(79, 70, 229, .08); }
+    .ss-kpi--coral { border-color: #fecaca; background: linear-gradient(145deg, #fff, #fff7f5); }
+    .ss-kpi--coral .ss-kpi__icon { color: #dc4c3f; background: #ffe5e1; }
+    .ss-kpi--coral::after { background: rgba(239, 68, 68, .08); }
+    .ss-kpi--green { border-color: #bbf7d0; background: linear-gradient(145deg, #fff, #f3fff7); }
+    .ss-kpi--green .ss-kpi__icon { color: #16834a; background: #dcfce7; }
+    .ss-kpi--green::after { background: rgba(34, 197, 94, .08); }
     .ss-kpi__sub { position: relative; z-index: 1; margin-top: 0.45rem; color: var(--ss-muted); font-size: 0.77rem; }
     .ss-main-grid {
         display: grid;
@@ -249,16 +268,43 @@
     .ss-quick-link strong { display: block; font-size: 0.82rem; }
     .ss-quick-link span { display: block; margin-top: 0.14rem; color: var(--ss-muted); font-size: 0.71rem; }
     .ss-stack { display: grid; gap: 1rem; }
+    .ss-insights { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, .9fr) minmax(18rem, 1.1fr); gap: 1rem; margin: 0 0 1rem; align-items: stretch; }
+    .ss-insight-panel { min-width: 0; overflow: hidden; }
+    .ss-queue-chart { display: grid; gap: .9rem; }
+    .ss-queue-chart__row { display: grid; grid-template-columns: 6.2rem minmax(0,1fr) auto; gap: .65rem; align-items: center; color: #475467; font-size: .78rem; }
+    .ss-queue-chart__track { height: .65rem; overflow: hidden; border-radius: 999px; background: #edf1f7; }
+    .ss-queue-chart__fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg,#4f46e5,#7188f5); }
+    .ss-queue-chart__fill--approved { background: linear-gradient(90deg,#079b91,#34c59b); }
+    .ss-queue-chart__fill--overdue { background: linear-gradient(90deg,#f59e0b,#ef6b47); }
+    .ss-queue-summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .55rem; margin-top: 1rem; padding-top: .85rem; border-top: 1px solid #edf1f6; }
+    .ss-queue-summary div { min-width: 0; }
+    .ss-queue-summary strong { display: block; color: var(--ss-text); font-size: 1.05rem; }
+    .ss-queue-summary span { color: var(--ss-muted); font-size: .68rem; }
+    .ss-event-card { position: relative; min-height: 13rem; overflow: hidden; border-radius: 0 0 var(--ss-radius) var(--ss-radius); background: linear-gradient(135deg,#e7f8f6,#e9efff); }
+    .ss-event-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .ss-event-card__placeholder { display: grid; height: 13rem; place-items: center; color: #168c84; font-size: 2.5rem; }
+    .ss-event-card__overlay { position: absolute; inset: auto 0 0; padding: 2.6rem .9rem .85rem; color: #fff; background: linear-gradient(180deg,transparent,rgba(9,25,46,.82)); }
+    .ss-event-card__overlay strong { display: block; font-size: .92rem; line-height: 1.3; }
+    .ss-event-card__overlay span { display: block; margin-top: .28rem; font-size: .72rem; opacity: .92; }
+    .ss-event-empty { padding: .9rem 1rem; color: var(--ss-muted); font-size: .78rem; line-height: 1.5; }
+    .ss-kpi-link { display: block; color: inherit; text-decoration: none; }
+    .ss-kpi-link:focus-visible { outline: 3px solid #4f46e5; outline-offset: 3px; border-radius: 16px; }
+    .ss-quick-link__more { color: var(--ss-teal-dark); font-size: .74rem; font-weight: 800; text-decoration: none; white-space: nowrap; }
+    .ss-quick-link__more:hover { text-decoration: underline; }
 
     @media (max-width: 1100px) {
         .ss-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .ss-main-grid { grid-template-columns: 1fr; }
+        .ss-insights { grid-template-columns: repeat(2,minmax(0,1fr)); }
+        .ss-insight-panel:last-child { grid-column: 1 / -1; }
         .ss-stack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 720px) {
-        .ss-welcome { align-items: flex-start; flex-direction: column; }
+        .ss-welcome { align-items: flex-start; flex-direction: column; background-position: 62% center; }
         .ss-actions, .ss-actions .ss-btn { width: 100%; }
         .ss-kpis, .ss-stack { grid-template-columns: 1fr; }
+        .ss-insights { grid-template-columns: 1fr; }
+        .ss-insight-panel:last-child { grid-column: auto; }
         .ss-queue-callout { grid-template-columns: auto 1fr; }
         .ss-queue-callout .ss-btn { grid-column: 1 / -1; }
     }
@@ -266,7 +312,7 @@
 
 <div class="ss-dashboard">
     <section class="ss-welcome">
-        <div>
+        <div class="ss-welcome__copy">
             <p class="ss-eyebrow">State Staff · SPOC Workspace</p>
             <h1>Welcome back, {{ $user->name }}</h1>
             <p>Review district service cases, clear overdue decisions and monitor your assigned districts from one place.</p>
@@ -282,7 +328,7 @@
     </section>
 
     <section class="ss-kpis" aria-label="SPOC summary">
-        <article class="ss-kpi">
+        <article class="ss-kpi ss-kpi--blue">
             <div class="ss-kpi__top"><span class="ss-kpi__label">Assigned districts</span><span class="ss-kpi__icon"><i class="fa-solid fa-location-dot"></i></span></div>
             <div class="ss-kpi__value">{{ number_format($districtCount) }}</div>
             <div class="ss-kpi__sub">Districts currently mapped to you</div>
@@ -292,15 +338,72 @@
             <div class="ss-kpi__value">{{ number_format($pending) }}</div>
             <div class="ss-kpi__sub">Cases waiting for your decision</div>
         </article>
-        <article class="ss-kpi {{ $overdue > 0 ? 'ss-kpi--warning' : '' }}">
+        <article class="ss-kpi {{ $overdue > 0 ? 'ss-kpi--warning' : 'ss-kpi--coral' }}">
             <div class="ss-kpi__top"><span class="ss-kpi__label">Overdue</span><span class="ss-kpi__icon"><i class="fa-solid fa-clock"></i></span></div>
             <div class="ss-kpi__value">{{ number_format($overdue) }}</div>
             <div class="ss-kpi__sub">Pending cases beyond SLA</div>
         </article>
-        <article class="ss-kpi">
+        <article class="ss-kpi ss-kpi--green">
             <div class="ss-kpi__top"><span class="ss-kpi__label">Approved</span><span class="ss-kpi__icon"><i class="fa-solid fa-circle-check"></i></span></div>
             <div class="ss-kpi__value">{{ number_format($approved) }}</div>
             <div class="ss-kpi__sub">Approved cases in your queue</div>
+        </article>
+    </section>
+
+    <section class="ss-insights" aria-label="SPOC insights">
+        <article class="ss-panel ss-insight-panel">
+            <div class="ss-panel__head">
+                <div><h2>Approval queue mix</h2><p>Live counts across your assigned districts</p></div>
+                <i class="fa-solid fa-chart-simple" style="color:#4f46e5" aria-hidden="true"></i>
+            </div>
+            <div class="ss-panel__body">
+                <div class="ss-queue-chart" role="img" aria-label="{{ number_format($pending) }} pending approvals, {{ number_format($overdue) }} overdue and {{ number_format($approved) }} approved">
+                    <div class="ss-queue-chart__row"><span>Pending</span><div class="ss-queue-chart__track"><div class="ss-queue-chart__fill" style="width: {{ $pendingShare }}%"></div></div><strong>{{ number_format($pending) }}</strong></div>
+                    <div class="ss-queue-chart__row"><span>Overdue</span><div class="ss-queue-chart__track"><div class="ss-queue-chart__fill ss-queue-chart__fill--overdue" style="width: {{ $overdueShare }}%"></div></div><strong>{{ number_format($overdue) }}</strong></div>
+                    <div class="ss-queue-chart__row"><span>Approved</span><div class="ss-queue-chart__track"><div class="ss-queue-chart__fill ss-queue-chart__fill--approved" style="width: {{ $approvedShare }}%"></div></div><strong>{{ number_format($approved) }}</strong></div>
+                </div>
+                <div class="ss-queue-summary">
+                    <div><strong>{{ number_format($districtCount) }}</strong><span>Assigned districts</span></div>
+                    <div><strong>{{ number_format($pending) }}</strong><span>Need a decision</span></div>
+                    <div><strong>{{ number_format($overdue) }}</strong><span>Past SLA</span></div>
+                </div>
+            </div>
+        </article>
+
+        <article class="ss-panel ss-insight-panel">
+            <div class="ss-panel__head">
+                <div><h2>District snapshot</h2><p>Your current SPOC coverage</p></div>
+                <i class="fa-solid fa-map-location-dot" style="color:#079b91" aria-hidden="true"></i>
+            </div>
+            <div class="ss-panel__body">
+                @if ($spocDistricts->isEmpty())
+                    <div class="ss-empty"><strong>No district assigned.</strong><br>Ask the state admin to map at least one district to your account.</div>
+                @else
+                    <div class="ss-district-list">
+                        @foreach ($spocDistricts as $district)
+                            <span class="ss-district" title="{{ $district->hub?->name ? $district->hub->name.' Hub' : 'Assigned district' }}">
+                                <i class="fa-solid fa-location-dot"></i> {{ $district->name }}
+                            </span>
+                        @endforeach
+                    </div>
+                    <div class="ss-note"><i class="fa-solid fa-circle-info"></i><span>Approval totals include service cases, market linkages and any assigned MIS approval work.</span></div>
+                @endif
+            </div>
+        </article>
+
+        <article class="ss-panel ss-insight-panel">
+            <div class="ss-panel__head">
+                <div><h2>Field highlights</h2><p>Recent event / seminar entry</p></div>
+                <a href="{{ route('event-seminars.index') }}" class="ss-quick-link__more">View all</a>
+            </div>
+            @if ($featuredEvent && $featuredEventPhoto)
+                <a class="ss-event-card" href="{{ route('event-seminars.photo', [$featuredEvent, 0]) }}" target="_blank" rel="noopener" aria-label="Open photo for {{ $featuredEvent->event_name }}">
+                    <img src="{{ route('event-seminars.photo', [$featuredEvent, 0]) }}" alt="{{ $featuredEvent->event_name }}" loading="lazy">
+                    <span class="ss-event-card__overlay"><strong>{{ $featuredEvent->event_name }}</strong><span><i class="fa-solid fa-location-dot"></i> {{ $featuredEvent->venue }} · {{ $featuredEvent->event_date?->format('d M Y') }}</span></span>
+                </a>
+            @else
+                <div class="ss-event-empty"><i class="fa-regular fa-images" style="font-size:1.2rem;color:#079b91"></i><br>No event photo is available yet. Saved event photos will appear here.</div>
+            @endif
         </article>
     </section>
 
@@ -345,25 +448,6 @@
         </section>
 
         <aside class="ss-stack">
-            <section class="ss-panel">
-                <div class="ss-panel__head">
-                    <div><h3>Assigned districts</h3><p>Your current SPOC coverage</p></div>
-                </div>
-                <div class="ss-panel__body">
-                    @if ($spocDistricts->isEmpty())
-                        <div class="ss-empty"><strong>No district assigned.</strong><br>Ask the state admin to map at least one district to your account.</div>
-                    @else
-                        <div class="ss-district-list">
-                            @foreach ($spocDistricts as $district)
-                                <span class="ss-district" title="{{ $district->hub?->name ? $district->hub->name.' Hub' : 'Assigned district' }}">
-                                    <i class="fa-solid fa-location-dot"></i> {{ $district->name }}
-                                </span>
-                            @endforeach
-                        </div>
-                    @endif
-                </div>
-            </section>
-
             <section class="ss-panel">
                 <div class="ss-panel__head">
                     <div><h3>Quick actions</h3><p>Frequently used workspaces</p></div>

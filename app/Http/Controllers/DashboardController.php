@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\DistrictServiceSpoc;
+use App\Models\EventSeminarEntry;
 use App\Services\HubAdminDashboardService;
 use App\Services\SpocApprovalQueueStatsService;
 use App\Services\StaffDashboardService;
@@ -11,6 +12,7 @@ use App\Support\StateAdminTheme;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Illuminate\Support\Facades\Schema;
 
 class DashboardController extends Controller
 {
@@ -44,6 +46,15 @@ class DashboardController extends Controller
                 ->values();
 
             $stats = $spocQueueStats->forSpoc($user);
+            $featuredEvent = null;
+            if (Schema::hasTable('event_seminar_entries')) {
+                $featuredEvent = EventSeminarEntry::query()
+                    ->orderByDesc('event_date')
+                    ->orderByDesc('id')
+                    ->limit(12)
+                    ->get(['id', 'event_name', 'event_date', 'venue', 'photos_json'])
+                    ->first(fn (EventSeminarEntry $event): bool => count((array) $event->photos_json) > 0);
+            }
 
             return view('dashboards.state-staff', [
                 'user' => $user,
@@ -51,6 +62,7 @@ class DashboardController extends Controller
                 'pendingApprovals' => $stats['pending'],
                 'overduePending' => $stats['overdue'],
                 'approvedByYou' => $stats['approved'],
+                'featuredEvent' => $featuredEvent,
                 'canSubmitSocialMediaPost' => \App\Support\SocialMediaPostAccess::canSubmit($user),
             ]);
         }
