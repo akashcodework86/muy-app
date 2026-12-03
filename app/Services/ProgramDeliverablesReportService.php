@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Deliverable;
 use App\Models\DistrictDeliverableTarget;
+use App\Models\EventSeminarEntry;
 use App\Models\DistrictMonthlyTarget;
 use App\Models\HubMonthlyTarget;
 use App\Models\FieldCoordinatorAttendanceReport;
@@ -1114,11 +1115,33 @@ class ProgramDeliverablesReportService
             return $this->buyerSellerMeetEntriesCount();
         }
 
+        if ($code === 'events_seminars') {
+            return $this->eventSeminarEntriesCount() + $this->deliverableAchievementFromServiceCases($code);
+        }
+
         if ($code === 'acceleration_services') {
             return AccelerationServicesDeliverablesSupport::countUniqueInitiations($this->periodFrom, $this->periodTo);
         }
 
         return $this->deliverableAchievementFromServiceCases($code);
+    }
+
+    private function eventSeminarEntriesCount(): int
+    {
+        if (! Schema::hasTable('event_seminar_entries')) {
+            return 0;
+        }
+
+        $query = EventSeminarEntry::query();
+        if ($this->periodFrom) {
+            $query->whereDate('event_date', '>=', $this->periodFrom->toDateString());
+        }
+        if ($this->periodTo) {
+            $query->whereDate('event_date', '<=', $this->periodTo->toDateString());
+        }
+
+        // Events entered at State level are intentionally visible in all staff scopes.
+        return (int) $query->count();
     }
 
     private function deliverableAchievementFromServiceCases(string $code): int

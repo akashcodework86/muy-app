@@ -243,6 +243,8 @@
         str_starts_with($r, 'spoc.buyer-seller-meets.store') => 'buyer-seller-meets-submit',
         str_starts_with($r, 'spoc.buyer-seller-meets.dashboard') => 'buyer-seller-meets-dashboard',
         str_starts_with($r, 'spoc.buyer-seller-meets.show') => 'buyer-seller-meets-dashboard',
+        str_starts_with($r, 'spoc.event-seminars') => 'event-seminars',
+        str_starts_with($r, 'event-seminars') => 'event-seminars',
         str_starts_with($r, 'admin.buyer-seller-meets.dashboard') => 'buyer-seller-meets-dashboard',
         str_starts_with($r, 'admin.buyer-seller-meets.show') => 'buyer-seller-meets-dashboard',
         str_starts_with($r, 'admin.buyer-seller-meets.edit') => 'buyer-seller-meets-dashboard',
@@ -430,7 +432,7 @@
     $approvalQueueNavActive = $activeNav === 'approval-queue';
     $spocFundingSchematicActive = in_array($activeNav, ['pitch-deck-preparations-submit', 'pitch-deck-preparations-dashboard', 'demo-days-submit', 'demo-days-dashboard', 'funding-partners-outreach-submit', 'funding-partners-outreach-dashboard'], true);
     $spocPartnerOutreachActive = in_array($activeNav, ['partner-outreach-submit', 'partner-outreach-dashboard'], true);
-    $spocBrandingCommunicationActive = in_array($activeNav, ['social-media-posts-submit', 'social-media-posts-dashboard', 'case-study-entries-submit', 'case-study-entries-dashboard', 'muy-newsletters-submit', 'muy-newsletters-dashboard', 'media-campaigns-submit', 'media-campaigns-dashboard', 'buyer-seller-meets-submit', 'buyer-seller-meets-dashboard'], true);
+    $spocBrandingCommunicationActive = in_array($activeNav, ['social-media-posts-submit', 'social-media-posts-dashboard', 'case-study-entries-submit', 'case-study-entries-dashboard', 'muy-newsletters-submit', 'muy-newsletters-dashboard', 'media-campaigns-submit', 'media-campaigns-dashboard', 'buyer-seller-meets-submit', 'buyer-seller-meets-dashboard', 'event-seminars'], true);
     $spocBaPartnersOutreachActive = in_array($activeNav, ['ba-partners-outreach-submit', 'ba-partners-outreach-dashboard'], true);
     $spocAccelerationServicesActive = in_array($activeNav, ['acceleration-services-submit', 'acceleration-services-dashboard'], true);
     $fundingSchematicActive = in_array($activeNav, ['pitch-deck-preparations-dashboard', 'demo-days-dashboard', 'funding-partners-outreach-dashboard'], true);
@@ -968,12 +970,17 @@
             <a href="{{ route('spoc.field-coordinator-reports.index') }}" class="admin-topbar__link @if ($activeNav === 'field-coordinator-report') is-active @endif">
                 {!! $i('calendar') !!}<span class="admin-topbar__link-text">Field coordinator report</span>
             </a>
-            @if ($canSubmitSocialMediaPost || $canSubmitBrandingCommunication)
+            @if ($canSubmitSocialMediaPost || $canSubmitBrandingCommunication || $showStateStaffNav)
             <details class="admin-topbar__details">
                 <summary class="admin-topbar__link admin-topbar__dropdown-trigger @if ($spocBrandingCommunicationActive) is-active @endif">
                     {!! $i('doc') !!}<span class="admin-topbar__link-text">Branding (10.x)</span>
                 </summary>
                 <div class="admin-topbar__dropdown-panel" role="menu">
+                    @if ($showStateStaffNav)
+                    <a href="{{ route('event-seminars.index') }}" class="admin-topbar__dropdown-item @if ($activeNav === 'event-seminars') is-active @endif" role="menuitem">
+                        {!! $i('calendar') !!}<span>Events / Seminars / Workshops (10.6)</span>
+                    </a>
+                    @endif
                     @if ($canSubmitSocialMediaPost)
                     <a href="{{ route('spoc.social-media-posts.index') }}" class="admin-topbar__dropdown-item @if (in_array($activeNav, ['social-media-posts-submit', 'social-media-posts-dashboard'], true)) is-active @endif" role="menuitem">
                         {!! $i('doc') !!}<span>Social media post</span>

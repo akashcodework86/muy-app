@@ -66,6 +66,7 @@ use App\Http\Controllers\DemoDayLandingController;
 use App\Http\Controllers\DistrictWorkshopSessionAttendanceController;
 use App\Http\Controllers\DocumentLibraryController;
 use App\Http\Controllers\EapEdpSessionAttendanceController;
+use App\Http\Controllers\EventSeminarEntryController;
 use App\Http\Controllers\FieldCoordinatorReportController;
 use App\Http\Controllers\FundingSchematicPartnerOutreachController;
 use App\Http\Controllers\FundingSchematicPartnerOutreachLandingController;
@@ -198,6 +199,12 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('team-directory', [TeamDirectoryController::class, 'index'])->name('team.index');
     Route::post('logout', [LoginController::class, 'destroy'])->name('logout');
+
+    // State-level event records are visible to all staff roles; only State Staff can create them.
+    Route::get('event-seminars', [EventSeminarEntryController::class, 'index'])->name('event-seminars.index');
+    Route::get('event-seminars/{eventSeminarEntry}/photos/{photoIndex}', [EventSeminarEntryController::class, 'photo'])
+        ->whereNumber('photoIndex')
+        ->name('event-seminars.photo');
 
     /** Direct-link report generator shared by State Admin and Hub Admin. */
     Route::prefix('admin')->name('admin.')->group(function (): void {
@@ -727,6 +734,10 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     /** State Staff (SPOC) — maker-checker approval queue */
     Route::middleware('state_staff')->prefix('spoc')->name('spoc.')->group(function () {
+        Route::get('event-seminars/create', [EventSeminarEntryController::class, 'create'])->name('event-seminars.create');
+        Route::post('event-seminars', [EventSeminarEntryController::class, 'store'])
+            ->middleware('throttle:30,1')
+            ->name('event-seminars.store');
         Route::get('state-tasks', [SpocStateTaskController::class, 'index'])->name('state-tasks.index');
         Route::get('state-tasks/{state_task}', [SpocStateTaskController::class, 'show'])->name('state-tasks.show');
         Route::post('state-tasks/{state_task}/progress', [SpocStateTaskController::class, 'updateProgress'])

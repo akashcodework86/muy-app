@@ -263,7 +263,12 @@
                     @endphp
                     <tr @class(['dlv-section-row' => $isHeading]) @if ($isHeading) style="background:#ffedd5;font-weight:700;" @endif>
                         <td style="padding:0.45rem;border:1px solid #d4d4d8;text-align:center;">{{ $row['serial'] }}</td>
-                        <td style="padding:0.45rem 0.55rem;border:1px solid #d4d4d8;">{{ $row['name'] }}</td>
+                        <td style="padding:0.45rem 0.55rem;border:1px solid #d4d4d8;">
+                            {{ $row['name'] }}
+                            @if (! $isHeading && $row['serial'] === '10.6')
+                                <div><a href="{{ route('event-seminars.index') }}" style="font-size:0.78rem;color:#4338ca;font-weight:700;text-decoration:none;">View event register →</a></div>
+                            @endif
+                        </td>
                         <td style="padding:0.45rem;border:1px solid #d4d4d8;text-align:center;">
                             @if ($canEditRowMetadata && ! $isHeading)
                                 <select class="dlv-meta-select" data-serial="{{ $row['serial'] }}" data-field="indicator_type" aria-label="Type of indicator for {{ $row['serial'] }}">
