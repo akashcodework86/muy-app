@@ -13,9 +13,21 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\Schema;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class DashboardController extends Controller
 {
+    public function stateStaffBanner(): BinaryFileResponse
+    {
+        $path = public_path('images/state-staff-himalaya-banner.png');
+        abort_unless(is_file($path), 404);
+
+        return response()->file($path, [
+            'Content-Type' => 'image/png',
+            'Cache-Control' => 'public, max-age=86400',
+        ]);
+    }
+
     public function index(
         Request $request,
         StateAdminDashboardService $stateDashboard,

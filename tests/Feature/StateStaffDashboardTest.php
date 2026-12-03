@@ -42,6 +42,13 @@ class StateStaffDashboardTest extends TestCase
             ->assertDontSee('Wait for the state admin to assign you one or more districts');
     }
 
+    public function test_state_staff_banner_is_served_as_a_public_image(): void
+    {
+        $this->get(route('assets.state-staff-dashboard-banner'))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/png');
+    }
+
     public function test_dashboard_pending_and_approved_match_service_cases_queue(): void
     {
         app(AppSettingsService::class)->setMany(['service_module.enabled' => true]);

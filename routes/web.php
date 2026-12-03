@@ -151,6 +151,9 @@ Route::get('/assets/mascot/lakhpati-didi.png', function () {
     ]);
 })->name('assets.mascot.lakhpati-didi');
 
+Route::get('/assets/state-staff-dashboard-banner.png', [DashboardController::class, 'stateStaffBanner'])
+    ->name('assets.state-staff-dashboard-banner');
+
 /** Public CFA (referral link from district staff) */
 Route::get('/cfa/apply/{token}', [CfaApplyController::class, 'show'])->name('cfa.apply');
 Route::post('/cfa/apply/{token}/check-phone', [CfaApplyController::class, 'checkPhone'])

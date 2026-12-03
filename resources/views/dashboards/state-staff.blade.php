@@ -50,7 +50,7 @@
         border: 1px solid rgba(7, 155, 145, 0.18);
         border-radius: var(--ss-radius);
         background-color: #e7f8fd;
-        background-image: linear-gradient(90deg, rgba(255,255,255,.98) 0%, rgba(247,253,255,.96) 37%, rgba(241,250,255,.64) 56%, rgba(231,248,253,.12) 100%), url('{{ asset('images/state-staff-himalaya-banner.png') }}');
+        background-image: linear-gradient(90deg, rgba(255,255,255,.98) 0%, rgba(247,253,255,.96) 37%, rgba(241,250,255,.64) 56%, rgba(231,248,253,.12) 100%), url('{{ route('assets.state-staff-dashboard-banner') }}');
         background-size: cover;
         background-position: center 54%;
         box-shadow: var(--ss-shadow);
