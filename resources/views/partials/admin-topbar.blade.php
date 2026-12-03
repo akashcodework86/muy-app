@@ -973,7 +973,7 @@
             @if ($canSubmitSocialMediaPost || $canSubmitBrandingCommunication || $showStateStaffNav)
             <details class="admin-topbar__details">
                 <summary class="admin-topbar__link admin-topbar__dropdown-trigger @if ($spocBrandingCommunicationActive) is-active @endif">
-                    {!! $i('doc') !!}<span class="admin-topbar__link-text">Branding (10.x)</span>
+                    {!! $i('calendar') !!}<span class="admin-topbar__link-text">Event / Seminar</span>
                 </summary>
                 <div class="admin-topbar__dropdown-panel" role="menu">
                     @if ($showStateStaffNav)
