@@ -280,7 +280,7 @@
     .ss-queue-summary div { min-width: 0; }
     .ss-queue-summary strong { display: block; color: var(--ss-text); font-size: 1.05rem; }
     .ss-queue-summary span { color: var(--ss-muted); font-size: .68rem; }
-    .ss-event-card { position: relative; min-height: 13rem; overflow: hidden; border-radius: 0 0 var(--ss-radius) var(--ss-radius); background: linear-gradient(135deg,#e7f8f6,#e9efff); }
+    .ss-event-card { position: relative; display: block; width: 100%; height: 13rem; overflow: hidden; border-radius: 0 0 var(--ss-radius) var(--ss-radius); background: linear-gradient(135deg,#e7f8f6,#e9efff); }
     .ss-event-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .ss-event-card__placeholder { display: grid; height: 13rem; place-items: center; color: #168c84; font-size: 2.5rem; }
     .ss-event-card__overlay { position: absolute; inset: auto 0 0; padding: 2.6rem .9rem .85rem; color: #fff; background: linear-gradient(180deg,transparent,rgba(9,25,46,.82)); }
