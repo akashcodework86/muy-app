@@ -39,7 +39,7 @@ class StateStaffDashboardTest extends TestCase
             ->assertSee('Field highlights')
             ->assertSee('Recent activity')
             ->assertSee('Assigned districts')
-            ->assertSee('Quick actions')
+            ->assertDontSee('Quick actions')
             ->assertSee('Open approval queue')
             ->assertDontSee('Wait for the state admin to assign you one or more districts');
     }

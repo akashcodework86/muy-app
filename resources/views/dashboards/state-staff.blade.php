@@ -516,31 +516,6 @@
                     @endforelse
                 </div>
             </section>
-            <section class="ss-panel">
-                <div class="ss-panel__head">
-                    <div><h3>Quick actions</h3><p>Frequently used workspaces</p></div>
-                </div>
-                <div class="ss-panel__body ss-quick-links">
-                    <a href="{{ route('spoc.service-cases.index') }}" class="ss-quick-link">
-                        <span class="ss-quick-link__icon"><i class="fa-solid fa-inbox"></i></span>
-                        <span><strong>Approval queue</strong><span>Review pending service cases</span></span>
-                    </a>
-                    <a href="{{ route('spoc.acceleration-services.dashboard') }}" class="ss-quick-link">
-                        <span class="ss-quick-link__icon"><i class="fa-solid fa-chart-line"></i></span>
-                        <span><strong>Acceleration services</strong><span>Open the 7.2 workspace</span></span>
-                    </a>
-                    @if (!empty($canSubmitSocialMediaPost))
-                        <a href="{{ route('spoc.social-media-posts.create') }}" class="ss-quick-link">
-                            <span class="ss-quick-link__icon"><i class="fa-brands fa-instagram"></i></span>
-                            <span><strong>Log social media post</strong><span>Add a state-level post</span></span>
-                        </a>
-                    @endif
-                    <a href="{{ route('library.documents.index') }}" class="ss-quick-link">
-                        <span class="ss-quick-link__icon"><i class="fa-solid fa-folder-open"></i></span>
-                        <span><strong>Documents</strong><span>Open the document repository</span></span>
-                    </a>
-                </div>
-            </section>
         </aside>
     </div>
 </div>
