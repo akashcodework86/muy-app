@@ -251,12 +251,17 @@ class MarketLinkageTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->seedOnboardedApplicant($district, 'APP-ML-004', 'Button Test');
+        $cfaId = $this->seedOnboardedApplicant($district, 'APP-ML-004', 'Button Test');
+        DB::table('cfa_submissions')->where('id', $cfaId)->update([
+            'payload' => json_encode(['gender' => 'female', 'village' => 'Sample Village']),
+        ]);
 
         $this->actingAs($staff)
             ->get(route('staff.services.create'))
             ->assertOk()
-            ->assertSee('Add market linkage');
+            ->assertSee('Add market linkage')
+            ->assertSee('9876543210')
+            ->assertSee('Sample Village');
     }
 
     public function test_new_partner_name_is_saved_to_catalog_for_future_dropdown(): void

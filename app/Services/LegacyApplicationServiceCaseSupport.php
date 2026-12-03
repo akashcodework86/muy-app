@@ -406,6 +406,8 @@ class LegacyApplicationServiceCaseSupport
             ->select([
                 'd.application_id as id',
                 'd.applicant_name',
+                'd.phone',
+                'd.village',
                 'a.application_no',
                 'd.district',
             ]);

@@ -131,7 +131,10 @@
                     <option value="">— Not using Phase 3 CFA —</option>
                     @foreach ($submissions as $sub)
                         <option value="{{ $sub->id }}" @selected((int) old('cfa_submission_id', (int) ($defaultCfaSubmissionId ?? 0)) === (int) $sub->id)>
-                            {{ $sub->applicant_name }} @if ($sub->application_no) · {{ $sub->application_no }} @endif
+                            {{ $sub->applicant_name }}
+                            @if ($sub->application_no) · {{ $sub->application_no }} @endif
+                            · Mobile: {{ trim((string) $sub->phone) !== '' ? $sub->phone : '—' }}
+                            · Village: {{ trim((string) (data_get($sub->payload, 'village') ?? data_get($sub->payload, 'village_name') ?? '')) !== '' ? (data_get($sub->payload, 'village') ?? data_get($sub->payload, 'village_name')) : '—' }}
                         </option>
                     @endforeach
                 </select>
@@ -147,7 +150,11 @@
                     <option value="">— Not using legacy application —</option>
                     @foreach ($legacyRows as $lr)
                         <option value="{{ $lr->id }}" @selected((int) old('legacy_application_id', (int) ($defaultLegacyApplicationId ?? 0)) === (int) $lr->id)>
-                            {{ $lr->applicant_name }} @if ($lr->application_no) · {{ $lr->application_no }} @endif <span style="color:#71717a;">(legacy #{{ $lr->id }})</span>
+                            {{ $lr->applicant_name }}
+                            @if ($lr->application_no) · {{ $lr->application_no }} @endif
+                            · Mobile: {{ trim((string) ($lr->phone ?? '')) !== '' ? $lr->phone : '—' }}
+                            · Village: {{ trim((string) ($lr->village ?? '')) !== '' ? $lr->village : '—' }}
+                            · Legacy #{{ $lr->id }}
                         </option>
                     @endforeach
                 </select>
