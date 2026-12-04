@@ -2437,6 +2437,8 @@
         margin-left: var(--state-staff-sidebar-width);
     }
     .admin-topbar--state-staff .admin-topbar__hamburger { display: none; }
+    .state-staff-sidebar-backdrop { display: none; }
+    body.admin-app-body--state-staff.state-staff-sidebar-open { overflow: hidden; }
     @media (max-width: 768px) {
         .admin-topbar--state-staff .admin-topbar__inner {
             min-height: 4rem;
@@ -2457,6 +2459,25 @@
             display: flex;
             transform: translateX(0);
             visibility: visible;
+        }
+        .admin-topbar--state-staff .state-staff-sidebar-backdrop {
+            position: fixed;
+            z-index: 120;
+            inset: 4rem 0 0;
+            display: block;
+            border: 0;
+            padding: 0;
+            background: rgba(15, 23, 42, .32);
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity .22s ease, visibility .22s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body.admin-app-body--state-staff.state-staff-sidebar-open .admin-topbar--state-staff .state-staff-sidebar-backdrop {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
         }
         body.admin-app-body--state-staff .admin-main,
         body.admin-app-body--state-staff .muy-footer {

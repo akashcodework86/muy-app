@@ -905,7 +905,7 @@
         @endif
 
         @if ($showStateStaffNav)
-        <nav class="admin-topbar__nav" aria-label="State staff">
+        <nav class="admin-topbar__nav" id="stateStaffSidebar" aria-label="State staff">
             <div class="state-staff-sidebar__heading"><span>State Staff</span><small>Navigation</small></div>
             <a href="{{ route('dashboard') }}" class="admin-topbar__link @if ($activeNav === 'dashboard') is-active @endif">
                 {!! $i('dashboard') !!}<span class="admin-topbar__link-text">Dashboard</span>
@@ -1183,6 +1183,7 @@
                 {!! $i('book') !!}<span class="admin-topbar__link-text">Documents</span>
             </a>
         </nav>
+        <button class="state-staff-sidebar-backdrop" id="stateStaffSidebarBackdrop" type="button" aria-label="Close navigation menu" tabindex="-1"></button>
         @endif
 
         @if ($showHubNav)
@@ -1704,13 +1705,14 @@
 
     function closeMobileMenu() {
         var hamburger = document.getElementById('muyMobileMenuToggle');
-        if (hamburger && hamburger.getAttribute('aria-expanded') === 'true') {
+        if (hamburger) {
             hamburger.setAttribute('aria-expanded', 'false');
             hamburger.setAttribute('aria-label', 'Open navigation menu');
-            document.querySelectorAll('.admin-topbar__nav').forEach(function (nav) {
-                nav.classList.remove('is-open');
-            });
         }
+        document.querySelectorAll('.admin-topbar__nav').forEach(function (nav) {
+            nav.classList.remove('is-open');
+        });
+        document.body.classList.remove('state-staff-sidebar-open');
     }
 
     function initStateAdminServiceSearch() {
@@ -1882,6 +1884,9 @@
     function initMobileMenu() {
         var hamburger = document.getElementById('muyMobileMenuToggle');
         if (!hamburger) return;
+        var stateStaffNav = document.getElementById('stateStaffSidebar');
+        var backdrop = document.getElementById('stateStaffSidebarBackdrop');
+
         hamburger.addEventListener('click', function () {
             var isOpen = this.getAttribute('aria-expanded') === 'true';
             this.setAttribute('aria-expanded', String(!isOpen));
@@ -1889,7 +1894,26 @@
             document.querySelectorAll('.admin-topbar__nav').forEach(function (nav) {
                 nav.classList.toggle('is-open', !isOpen);
             });
+            if (stateStaffNav) {
+                document.body.classList.toggle('state-staff-sidebar-open', !isOpen);
+            }
         });
+
+        if (backdrop) backdrop.addEventListener('click', closeMobileMenu);
+        if (stateStaffNav) {
+            stateStaffNav.addEventListener('click', function (event) {
+                if (event.target.closest('a')) closeMobileMenu();
+            });
+            document.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape' && hamburger.getAttribute('aria-expanded') === 'true') {
+                    closeMobileMenu();
+                    hamburger.focus();
+                }
+            });
+            window.addEventListener('resize', function () {
+                if (window.innerWidth > 768) closeMobileMenu();
+            });
+        }
     }
 
     if (document.readyState === 'loading') {
