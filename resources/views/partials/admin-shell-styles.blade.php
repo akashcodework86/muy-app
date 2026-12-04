@@ -2463,7 +2463,10 @@
         .admin-topbar--state-staff .state-staff-sidebar-backdrop {
             position: fixed;
             z-index: 120;
-            inset: 4rem 0 0;
+            top: 4rem;
+            right: 0;
+            bottom: 0;
+            left: min(var(--state-staff-sidebar-width), 88vw);
             display: block;
             border: 0;
             padding: 0;
