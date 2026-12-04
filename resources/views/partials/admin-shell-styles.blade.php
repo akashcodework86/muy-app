@@ -2322,6 +2322,7 @@
         max-height: calc(100vh - 4.35rem);
         box-sizing: border-box;
         flex-direction: column;
+        flex-wrap: nowrap;
         align-items: stretch;
         justify-content: flex-start;
         gap: .22rem;
