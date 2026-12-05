@@ -74,6 +74,8 @@
     }
     .tp-btn--delete:hover { background:#fef2f2; }
     .tp-delete-inline { display:inline; margin:0; }
+    .tp-admin-delete-setting { display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; }
+    .tp-admin-delete-setting p { margin:.25rem 0 0; color:#64748b; font-size:.82rem; }
     .tp-empty { padding:1rem; color:#64748b; }
     .tp-brief { color:#64748b; font-size:0.8rem; line-height:1.4; margin-top:0.2rem; max-width:24rem; }
     .ees-ws-pill {
@@ -126,6 +128,22 @@
     @if (session('status'))
         <div class="tp-alert tp-alert--success">
             {{ session('status') }}
+        </div>
+    @endif
+
+    @if (($currentRole ?? auth()->user()->role) === 'state_admin' && empty($migrationMissing))
+        <div class="tp-card tp-admin-delete-setting">
+            <div>
+                <strong>State Admin deletion: {{ !empty($stateAdminDeleteEnabled) ? 'Enabled' : 'Disabled' }}</strong>
+                <p>When enabled, State Admin can permanently delete workshop entries and their uploaded files. District staff and State Staff cannot use this control.</p>
+            </div>
+            <form method="post" action="{{ route('admin.district-workshop-sessions.delete-setting', request()->query()) }}">
+                @csrf
+                <input type="hidden" name="enabled" value="{{ !empty($stateAdminDeleteEnabled) ? '0' : '1' }}">
+                <button type="submit" class="{{ !empty($stateAdminDeleteEnabled) ? 'tp-btn--secondary' : 'tp-btn' }}">
+                    {{ !empty($stateAdminDeleteEnabled) ? 'Disable deletion' : 'Enable deletion' }}
+                </button>
+            </form>
         </div>
     @endif
 
@@ -279,6 +297,18 @@
                                 'state_staff' => route('spoc.district-workshop-sessions.show', $row),
                                 default => route('staff.district-workshop-sessions.show', $row),
                             } }}">View</a>
+                            @if (($currentRole ?? auth()->user()->role) === 'state_admin' && !empty($stateAdminDeleteEnabled))
+                                <form
+                                    class="tp-delete-inline"
+                                    method="post"
+                                    action="{{ route('admin.district-workshop-sessions.destroy', array_merge(['districtWorkshopSession' => $row], request()->query())) }}"
+                                    onsubmit="return confirm('Permanently delete this workshop entry and its uploaded files? This cannot be undone.');"
+                                >
+                                    @csrf
+                                    @method('delete')
+                                    <button type="submit" class="tp-btn--delete">Delete</button>
+                                </form>
+                            @endif
                             @if (auth()->user()->role === 'district_staff' && (int) $row->submitted_by_user_id === (int) auth()->id())
                                 <a class="tp-btn--edit" href="{{ route('staff.district-workshop-sessions.edit', $row) }}">Edit</a>
                                 <form

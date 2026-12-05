@@ -41,6 +41,8 @@ class AppSettingsService
         'staff_nav.technical_training.visible' => true,
         'staff_nav.eap_edp_session.visible' => true,
         'staff_nav.district_workshop.visible' => true,
+        // State Admin — allow deletion of district workshop submissions.
+        'district_workshop_sessions.state_admin_delete_enabled' => true,
 
         // Deliverables report — inline edit for indicator metadata columns
         'deliverables.indicator_metadata_editable' => false,

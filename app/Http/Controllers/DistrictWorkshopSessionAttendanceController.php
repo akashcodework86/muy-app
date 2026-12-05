@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\ResolvesWorkshopParticipantRows;
 use App\Http\Controllers\Concerns\ValidatesAttendanceMediaUploads;
 use App\Models\DistrictWorkshopSession;
+use App\Services\AdminAuditLogger;
+use App\Services\AppSettingsService;
 use App\Support\TodayOnlyDate;
 use App\Support\WorkshopDashboardCsvExport;
 use Illuminate\Http\RedirectResponse;
@@ -23,6 +25,13 @@ class DistrictWorkshopSessionAttendanceController extends Controller
 {
     use ResolvesWorkshopParticipantRows;
     use ValidatesAttendanceMediaUploads;
+
+    private const STATE_ADMIN_DELETE_SETTING = 'district_workshop_sessions.state_admin_delete_enabled';
+
+    public function __construct(
+        private AppSettingsService $settings,
+        private AdminAuditLogger $auditLogger,
+    ) {}
 
     public function create(Request $request): View
     {
@@ -114,6 +123,8 @@ class DistrictWorkshopSessionAttendanceController extends Controller
                 'migrationMissing' => true,
                 'isPaginated' => false,
                 'totals' => ['male' => 0, 'female' => 0, 'participants' => 0],
+                'currentRole' => (string) $user->role,
+                'stateAdminDeleteEnabled' => false,
             ]);
         }
 
@@ -180,20 +191,82 @@ class DistrictWorkshopSessionAttendanceController extends Controller
             ],
             'totals' => $totals,
             'exportRoute' => $this->exportRouteForRole((string) $user->role),
+            'stateAdminDeleteEnabled' => $user->role === 'state_admin'
+                && $this->settings->isEnabled(self::STATE_ADMIN_DELETE_SETTING),
         ]);
+    }
+
+    public function updateStateAdminDeleteSetting(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()?->role === 'state_admin', 403);
+
+        $validated = $request->validate([
+            'enabled' => ['required', 'boolean'],
+        ]);
+
+        $before = $this->settings->isEnabled(self::STATE_ADMIN_DELETE_SETTING);
+        $after = (bool) $validated['enabled'];
+
+        $this->settings->setMany([
+            self::STATE_ADMIN_DELETE_SETTING => $after,
+        ], (int) $request->user()->id);
+
+        if ($before !== $after) {
+            $this->auditLogger->record(
+                $request,
+                action: 'district_workshop_sessions.state_admin_delete_setting_updated',
+                subjectType: 'app_settings',
+                before: ['enabled' => $before],
+                after: ['enabled' => $after],
+                description: 'State Admin '.($after ? 'enabled' : 'disabled').' district workshop deletion.',
+            );
+        }
+
+        return redirect()
+            ->route('admin.district-workshop-sessions.dashboard', $request->query())
+            ->with('status', 'State Admin deletion '.($after ? 'enabled' : 'disabled').'.');
     }
 
     public function destroy(Request $request, DistrictWorkshopSession $districtWorkshopSession): RedirectResponse
     {
         $user = $request->user();
-        $this->assertCanEdit($districtWorkshopSession, (int) $user->id);
+
+        if ($user->role === 'state_admin') {
+            abort_unless($this->settings->isEnabled(self::STATE_ADMIN_DELETE_SETTING), 403);
+        } else {
+            abort_unless(
+                $user->role === 'district_staff'
+                    && (int) $districtWorkshopSession->submitted_by_user_id === (int) $user->id,
+                403,
+            );
+        }
+
+        $deletedId = (int) $districtWorkshopSession->id;
+        $deletedDistrict = (string) ($districtWorkshopSession->district_name ?: $districtWorkshopSession->district?->name ?: '');
+        $deletedDate = $districtWorkshopSession->event_date?->toDateString();
 
         $this->deleteMediaFiles((array) $districtWorkshopSession->attendance_media_json);
         $this->deleteMediaFiles((array) $districtWorkshopSession->workshop_photos_json);
         $districtWorkshopSession->delete();
 
+        if ($user->role === 'state_admin') {
+            $this->auditLogger->record(
+                $request,
+                action: 'district_workshop_sessions.deleted_by_state_admin',
+                subjectType: 'district_workshop_session',
+                subjectId: $deletedId,
+                before: ['district' => $deletedDistrict, 'event_date' => $deletedDate],
+                after: ['deleted' => true],
+                description: 'State Admin deleted a district workshop session.',
+            );
+        }
+
+        $dashboardRoute = $user->role === 'state_admin'
+            ? 'admin.district-workshop-sessions.dashboard'
+            : 'staff.district-workshop-sessions.dashboard';
+
         return redirect()
-            ->route('staff.district-workshop-sessions.dashboard')
+            ->route($dashboardRoute, $request->query())
             ->with('status', 'District level workshop entry deleted.');
     }
 
@@ -210,6 +283,8 @@ class DistrictWorkshopSessionAttendanceController extends Controller
             'currentRole' => (string) $user->role,
             'canEdit' => (string) $user->role === 'district_staff'
                 && (int) $districtWorkshopSession->submitted_by_user_id === (int) $user->id,
+            'stateAdminDeleteEnabled' => $user->role === 'state_admin'
+                && $this->settings->isEnabled(self::STATE_ADMIN_DELETE_SETTING),
         ]);
     }
 

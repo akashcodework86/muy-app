@@ -1460,6 +1460,12 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('district-workshop-sessions/export', [DistrictWorkshopSessionAttendanceController::class, 'export'])->name('district-workshop-sessions.export');
         Route::get('district-workshop-sessions/{districtWorkshopSession}', [DistrictWorkshopSessionAttendanceController::class, 'show'])->name('district-workshop-sessions.show');
         Route::get('district-workshop-sessions/{districtWorkshopSession}/export', [DistrictWorkshopSessionAttendanceController::class, 'exportSingle'])->name('district-workshop-sessions.export-single');
+        Route::post('district-workshop-sessions/delete-setting', [DistrictWorkshopSessionAttendanceController::class, 'updateStateAdminDeleteSetting'])
+            ->middleware('throttle:30,1')
+            ->name('district-workshop-sessions.delete-setting');
+        Route::delete('district-workshop-sessions/{districtWorkshopSession}', [DistrictWorkshopSessionAttendanceController::class, 'destroy'])
+            ->middleware('throttle:30,1')
+            ->name('district-workshop-sessions.destroy');
         Route::get('district-workshop-sessions/{districtWorkshopSession}/attachment', [DistrictWorkshopSessionAttendanceController::class, 'downloadAttachment'])
             ->name('district-workshop-sessions.attachment');
         Route::get('block-workshops', [BlockWorkshopAdminController::class, 'index'])->name('block-workshops.index');

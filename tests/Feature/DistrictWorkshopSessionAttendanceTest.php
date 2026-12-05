@@ -24,7 +24,7 @@ class DistrictWorkshopSessionAttendanceTest extends TestCase
         [$staff, $block, $gp, $district] = $this->staffWithBlockAndGp();
 
         $response = $this->actingAs($staff)->post(route('staff.district-workshop-sessions.store'), [
-            'session_date' => '2026-05-18',
+            'session_date' => '2026-12-05',
             'workshop_mode' => 'physical',
             'male_participants' => 1,
             'female_participants' => 1,
@@ -70,7 +70,7 @@ class DistrictWorkshopSessionAttendanceTest extends TestCase
         [$staff, $block] = $this->staffWithBlockAndGp();
 
         $response = $this->actingAs($staff)->post(route('staff.district-workshop-sessions.store'), [
-            'session_date' => '2026-05-18',
+            'session_date' => '2026-12-05',
             'workshop_mode' => 'physical',
             'male_participants' => 5,
             'female_participants' => 5,
@@ -102,7 +102,7 @@ class DistrictWorkshopSessionAttendanceTest extends TestCase
         ]);
 
         $response = $this->actingAs($staff)->post(route('staff.district-workshop-sessions.store'), [
-            'session_date' => '2026-05-18',
+            'session_date' => '2026-12-05',
             'workshop_mode' => 'physical',
             'male_participants' => 0,
             'female_participants' => 0,
@@ -119,7 +119,7 @@ class DistrictWorkshopSessionAttendanceTest extends TestCase
         [$staff, $block] = $this->staffWithBlockAndGp();
 
         $response = $this->actingAs($staff)->post(route('staff.district-workshop-sessions.store'), [
-            'session_date' => '2026-05-18',
+            'session_date' => '2026-12-05',
             'workshop_mode' => 'physical',
             'male_participants' => 3,
             'female_participants' => 2,
@@ -144,7 +144,7 @@ class DistrictWorkshopSessionAttendanceTest extends TestCase
         [$staff, $block] = $this->staffWithBlockAndGp();
 
         $this->actingAs($staff)->post(route('staff.district-workshop-sessions.store'), [
-            'session_date' => '2026-05-18',
+            'session_date' => '2026-12-05',
             'workshop_mode' => 'physical',
             'male_participants' => 2,
             'female_participants' => 3,
@@ -161,6 +161,77 @@ class DistrictWorkshopSessionAttendanceTest extends TestCase
 
         $response->assertRedirect(route('staff.district-workshop-sessions.dashboard'));
         $this->assertDatabaseMissing('district_workshop_sessions', ['id' => $session->id]);
+    }
+
+    public function test_state_admin_can_enable_or_disable_workshop_deletion_and_delete_entries(): void
+    {
+        Storage::fake('local');
+
+        [$submitter, , , $district] = $this->staffWithBlockAndGp();
+        $session = $this->workshopSession($submitter, $district);
+        $admin = User::factory()->create(['role' => 'state_admin', 'is_active' => true]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.district-workshop-sessions.dashboard'))
+            ->assertOk()
+            ->assertSee('Delete')
+            ->assertSee('Disable deletion');
+
+        $this->post(route('admin.district-workshop-sessions.delete-setting'), ['enabled' => '0'])
+            ->assertRedirect(route('admin.district-workshop-sessions.dashboard'));
+
+        $this->get(route('admin.district-workshop-sessions.dashboard'))
+            ->assertOk()
+            ->assertSee('Enable deletion')
+            ->assertDontSee('>Delete</button>', false);
+
+        $this->delete(route('admin.district-workshop-sessions.destroy', $session))
+            ->assertForbidden();
+        $this->assertDatabaseHas('district_workshop_sessions', ['id' => $session->id]);
+
+        $this->post(route('admin.district-workshop-sessions.delete-setting'), ['enabled' => '1'])
+            ->assertRedirect(route('admin.district-workshop-sessions.dashboard'));
+        $this->assertTrue(app(\App\Services\AppSettingsService::class)->isEnabled('district_workshop_sessions.state_admin_delete_enabled'));
+
+        $this->get(route('admin.district-workshop-sessions.dashboard'))
+            ->assertOk()
+            ->assertSee('Disable deletion')
+            ->assertSee('>Delete</button>', false);
+
+        $this->delete(route('admin.district-workshop-sessions.destroy', $session))
+            ->assertRedirect(route('admin.district-workshop-sessions.dashboard'));
+        $this->assertDatabaseMissing('district_workshop_sessions', ['id' => $session->id]);
+    }
+
+    public function test_state_staff_cannot_change_state_admin_workshop_delete_setting(): void
+    {
+        [$staff] = $this->staffWithBlockAndGp();
+
+        $this->actingAs($staff)
+            ->post(route('admin.district-workshop-sessions.delete-setting'), ['enabled' => '0'])
+            ->assertForbidden();
+    }
+
+    private function workshopSession(User $submitter, District $district): DistrictWorkshopSession
+    {
+        return DistrictWorkshopSession::query()->create([
+            'submitted_by_user_id' => $submitter->id,
+            'submitted_by_name' => $submitter->name,
+            'event_date' => '2026-11-26',
+            'district_id' => $district->id,
+            'district_name' => $district->name,
+            'topic' => 'Physical workshop',
+            'workshop_mode' => 'physical',
+            'notes' => null,
+            'male_participants' => 2,
+            'female_participants' => 3,
+            'participants_total' => 5,
+            'participants_json' => [],
+            'attendance_media_json' => [],
+            'workshop_photos_json' => [],
+            'selected_incubatee_ids' => [],
+            'selected_incubatees_snapshot' => [],
+        ]);
     }
 
     private function createDistrict(string $slug = 'dehradun', string $name = 'Dehradun'): District
