@@ -11,6 +11,22 @@ class ProgramDeliverablesFilterTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_fiscal_year_seeder_uses_calendar_boundaries_for_fy_2026_27(): void
+    {
+        (new \Database\Seeders\FiscalYearSeeder())->run();
+
+        $fy = FiscalYear::query()->where('code', '2026-27')->firstOrFail();
+
+        $this->assertSame('2026-04-01', $fy->starts_on->toDateString());
+        $this->assertSame('2027-03-31', $fy->ends_on->toDateString());
+
+        $q1 = new ProgramDeliverablesFilter($fy->id, null, null, null, null, null, 1);
+        $cumulative = $q1->toCumulativeThroughPeriodEnd($fy);
+
+        $this->assertSame('2026-04-01', $cumulative->dateFrom);
+        $this->assertSame('2026-06-30', $cumulative->dateTo);
+    }
+
     public function test_month_filter_uses_first_to_last_day_of_calendar_month(): void
     {
         $fy = FiscalYear::query()->create([

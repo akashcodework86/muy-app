@@ -33,8 +33,8 @@ class FiscalYearSeeder extends Seeder
             ['code' => '2026-27'],
             [
                 'name' => 'FY 2026-27',
-                'starts_on' => '2026-04-02',
-                'ends_on' => '2027-04-01',
+                'starts_on' => '2026-04-01',
+                'ends_on' => '2027-03-31',
                 'is_active' => true,
             ]
         );
