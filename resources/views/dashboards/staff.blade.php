@@ -3699,7 +3699,7 @@
                             <td style="color:#64748b;">{{ $row->phone }}</td>
                             <td style="white-space:nowrap;">
                                 <a href="{{ route('staff.applications.show', $row) }}" style="display:inline-block;padding:0.25rem 0.5rem;background:#18181b;color:#fff;border-radius:6px;font-size:0.75rem;font-weight:600;text-decoration:none;margin-right:0.25rem;">View</a>
-                                <a href="{{ route('staff.applications.edit', $row) }}" style="display:inline-block;padding:0.25rem 0.5rem;background:#4f46e5;color:#fff;border-radius:6px;font-size:0.75rem;font-weight:600;text-decoration:none;">Edit</a>
+                                <button type="button" disabled aria-disabled="true" title="CFA editing is disabled for staff. Contact your State Admin for corrections." style="display:inline-block;padding:0.25rem 0.5rem;background:#e2e8f0;color:#64748b;border:0;border-radius:6px;font-size:0.75rem;font-weight:600;cursor:not-allowed;">Edit</button>
                             </td>
                         </tr>
                     @empty
@@ -3711,7 +3711,7 @@
             </table>
         </div>
 
-        <p class="staff-note">To change CFA monthly targets, designation, or account status, contact your <strong>state admin</strong>. Open <strong>Applications</strong> in the top bar to view, print, or edit submissions from your referral link.</p>
+        <p class="staff-note">To correct a submitted CFA or change CFA monthly targets, designation, or account status, contact your <strong>state admin</strong>. Open <strong>Applications</strong> in the top bar to view or print submissions from your referral link.</p>
         </div>
             </section>
         </div>

@@ -387,7 +387,6 @@ class StaffPortalController extends Controller
         return view('admin.cfa.show', [
             'submission' => $cfa_submission,
             'cfaIndexUrl' => route('staff.applications'),
-            'cfaEditUrl' => route('staff.applications.edit', $cfa_submission),
             'cfaEditLogs' => $cfaEditLogs,
             'serviceCasesUi' => [
                 'cases' => $serviceCases,
@@ -399,6 +398,7 @@ class StaffPortalController extends Controller
 
     public function editCfaSubmission(Request $request, CfaSubmission $cfa_submission): View
     {
+        $this->assertStaffCfaEditingDisabled();
         $this->assertOwnReferral($request, $cfa_submission);
 
         $staff = $request->user()->load(['district', 'hub', 'designationRecord']);
@@ -448,6 +448,7 @@ class StaffPortalController extends Controller
         CfaBusinessStageService $stageService,
         AdminAuditLogger $auditLogger,
     ): RedirectResponse {
+        $this->assertStaffCfaEditingDisabled();
         $this->assertOwnReferral($request, $cfa_submission);
 
         $staff = $request->user()->load('district');
@@ -516,6 +517,7 @@ class StaffPortalController extends Controller
         CfaSubmission $cfa_submission,
         CfaPhoneRegistryService $phoneRegistry,
     ): JsonResponse {
+        $this->assertStaffCfaEditingDisabled();
         $this->assertOwnReferral($request, $cfa_submission);
 
         $validator = Validator::make($request->all(), [
@@ -1071,6 +1073,11 @@ class StaffPortalController extends Controller
             403,
             'You can only access applications from your assigned district or your own referrals.'
         );
+    }
+
+    private function assertStaffCfaEditingDisabled(): void
+    {
+        abort(403, 'CFA editing is disabled for staff accounts. Please contact your State Admin for corrections.');
     }
 
     /**
