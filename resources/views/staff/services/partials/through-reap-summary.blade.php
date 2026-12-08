@@ -6,6 +6,8 @@
         && $caseModel->displaysReapSupportRoute();
     $reapSector = $payload[ConvergenceReapSupport::REAP_SECTOR_KEY] ?? null;
     $reapAmount = $payload[ConvergenceReapSupport::REAP_AMOUNT_KEY] ?? null;
+    $reapSanctioned = $payload['sanctioned_amount'] ?? null;
+    $reapSanctionedWords = is_numeric($reapSanctioned) ? \App\Support\IndianRupees::inWords($reapSanctioned) : '';
     $reapActivity = $payload[ConvergenceReapSupport::REAP_ACTIVITY_KEY] ?? null;
 @endphp
 @if ($showReap)
@@ -17,7 +19,7 @@
                 Counts toward MIS <strong>8.2</strong> (Support through REAP) when approved.
             </span>
         </p>
-        @if ($reapSector || $reapAmount || $reapActivity)
+        @if ($reapSector || $reapAmount || $reapActivity || (is_numeric($reapSanctioned) && (float) $reapSanctioned > 0))
             <dl style="margin:0.75rem 0 0;display:grid;grid-template-columns:minmax(0,9rem) minmax(0,1fr);gap:0.35rem 0.75rem;font-size:0.84rem;">
                 @if ($reapSector)
                     <dt style="color:#9a3412;">Sector</dt>
@@ -26,6 +28,15 @@
                 @if ($reapAmount)
                     <dt style="color:#9a3412;">Support amount</dt>
                     <dd style="margin:0;">{{ ConvergenceReapSupport::reapAmountLabel((string) $reapAmount) }}</dd>
+                @endif
+                @if (is_numeric($reapSanctioned) && (float) $reapSanctioned > 0)
+                    <dt style="color:#9a3412;">Sanctioned amount</dt>
+                    <dd style="margin:0;">
+                        ₹{{ \App\Support\SchemaValueFormatter::indianGrouping((float) $reapSanctioned) }}
+                        @if ($reapSanctionedWords !== '')
+                            <span style="display:block;color:#71717a;font-size:0.78rem;">{{ $reapSanctionedWords }}</span>
+                        @endif
+                    </dd>
                 @endif
                 @if ($reapActivity)
                     <dt style="color:#9a3412;">Purposed activity</dt>

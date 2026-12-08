@@ -113,6 +113,7 @@ final class ConvergenceReapSupport
         return [
             self::REAP_SECTOR_KEY,
             self::REAP_AMOUNT_KEY,
+            'sanctioned_amount',
             self::REAP_ACTIVITY_KEY,
             self::REAP_DOCUMENT_KEY,
         ];
@@ -143,6 +144,15 @@ final class ConvergenceReapSupport
                     ['value' => '1_lakh', 'label' => '1 Lakh'],
                     ['value' => '3_lakh', 'label' => '3 Lakh'],
                 ],
+            ],
+            [
+                'key' => 'sanctioned_amount',
+                'label' => 'Sanctioned amount (₹)',
+                'type' => ServiceFieldTypes::AMOUNT,
+                'required' => false,
+                'min' => 0,
+                'integer' => true,
+                'help' => 'Optional. Whole rupees only.',
             ],
             [
                 'key' => self::REAP_ACTIVITY_KEY,

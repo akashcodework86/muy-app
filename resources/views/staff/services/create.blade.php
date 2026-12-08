@@ -241,6 +241,7 @@
             </div>
         </div>
 
+        @include('partials.rupee-amount-words-script')
         <script>
             (function () {
                 const SERVICES = @json($servicesJson);
@@ -457,20 +458,27 @@
                         const fieldWrap = document.createElement('div');
                         const lb = document.createElement('label');
                         lb.style.cssText = 'display:block;font-size:0.82rem;font-weight:600;margin-bottom:0.2rem;';
-                        lb.innerHTML = esc(field.label || field.key) + ' <span style="color:#b91c1c">*</span>';
+                        lb.innerHTML = esc(field.label || field.key) + (field.required ? ' <span style="color:#b91c1c">*</span>' : '');
                         fieldWrap.appendChild(lb);
+                        if (field.help) {
+                            const hint = document.createElement('p');
+                            hint.style.cssText = 'margin:0 0 0.2rem;font-size:0.75rem;color:#71717a;';
+                            hint.textContent = field.help;
+                            fieldWrap.appendChild(hint);
+                        }
 
                         let input;
-                        if ((field.type || '') === 'textarea') {
+                        const fieldType = field.type || '';
+                        if (fieldType === 'textarea') {
                             input = document.createElement('textarea');
                             input.name = 'payload[' + field.key + ']';
                             input.rows = 3;
-                            input.dataset.reapRequired = '1';
+                            if (field.required) input.dataset.reapRequired = '1';
                             input.style.cssText = 'width:100%;padding:0.4rem 0.5rem;border:1px solid #d4d4d8;border-radius:6px;font-size:0.85rem;';
-                        } else if ((field.type || '') === 'select') {
+                        } else if (fieldType === 'select') {
                             input = document.createElement('select');
                             input.name = 'payload[' + field.key + ']';
-                            input.dataset.reapRequired = '1';
+                            if (field.required) input.dataset.reapRequired = '1';
                             input.style.cssText = 'width:100%;padding:0.4rem 0.5rem;border:1px solid #d4d4d8;border-radius:6px;';
                             const o0 = document.createElement('option');
                             o0.value = '';
@@ -482,16 +490,38 @@
                                 opt.textContent = o.label || o.value;
                                 input.appendChild(opt);
                             });
+                        } else if (fieldType === 'amount' || fieldType === 'number') {
+                            input = document.createElement('input');
+                            input.type = 'number';
+                            input.name = 'payload[' + field.key + ']';
+                            input.min = '0';
+                            input.step = field.integer ? '1' : 'any';
+                            input.inputMode = 'numeric';
+                            input.placeholder = '0';
+                            if (field.required) input.dataset.reapRequired = '1';
+                            input.setAttribute('data-amount-words-for', 'reap_words_' + field.key);
+                            input.style.cssText = 'width:100%;padding:0.4rem 0.5rem;border:1px solid #d4d4d8;border-radius:6px;font-size:0.85rem;';
                         }
 
                         if (input) {
                             const oldVal = OLD_PAYLOAD && OLD_PAYLOAD[field.key] !== undefined ? OLD_PAYLOAD[field.key] : '';
                             if (input.tagName === 'SELECT') input.value = String(oldVal || '');
-                            else if (input.tagName === 'TEXTAREA') input.value = String(oldVal || '');
+                            else input.value = oldVal === null || oldVal === undefined ? '' : String(oldVal);
                             fieldWrap.appendChild(input);
+                            if (fieldType === 'amount' || fieldType === 'number') {
+                                const words = document.createElement('p');
+                                words.id = 'reap_words_' + field.key;
+                                words.hidden = true;
+                                words.setAttribute('aria-live', 'polite');
+                                words.style.cssText = 'margin:0.35rem 0 0;font-size:0.78rem;font-weight:600;color:#9a3412;line-height:1.35;';
+                                fieldWrap.appendChild(words);
+                            }
                             detailsWrap.appendChild(fieldWrap);
                         }
                     });
+                    if (typeof window.muyBindAmountWords === 'function') {
+                        window.muyBindAmountWords(detailsWrap);
+                    }
 
                     detailsWrap.querySelectorAll('input,select,textarea').forEach(function (el) {
                         if (alwaysVisible) {
@@ -502,6 +532,57 @@
                         }
                     });
                     detailsWrap.style.display = alwaysVisible ? 'flex' : 'none';
+                }
+
+                function reapFlagOn(value) {
+                    if (value === true || value === 1) return true;
+                    const text = String(value == null ? '' : value).trim().toLowerCase();
+                    return text === '1' || text === 'true' || text === 'yes' || text === 'on';
+                }
+
+                function syncThroughReapDetails(wrap, checkbox) {
+                    const details = wrap.querySelector('#reap_details_wrap');
+                    if (!details || !checkbox) return;
+                    const on = checkbox.checked;
+                    details.style.display = on ? 'flex' : 'none';
+                    details.querySelectorAll('input,select,textarea').forEach(function (el) {
+                        el.disabled = !on;
+                        if (el.dataset.reapRequired === '1') {
+                            el.required = on;
+                        }
+                        if (!on && el.type !== 'file') {
+                            if (el.tagName === 'SELECT') el.selectedIndex = 0;
+                            else el.value = '';
+                            el.dispatchEvent(new Event('input', { bubbles: true }));
+                        }
+                    });
+                }
+
+                function appendThroughReapField(container) {
+                    const wrap = document.createElement('div');
+                    wrap.style.cssText = 'margin-top:0.85rem;padding:0.65rem 0.75rem;border:1px solid #fed7aa;border-radius:8px;background:#fff7ed;';
+                    const checked = reapFlagOn(OLD_PAYLOAD && OLD_PAYLOAD.through_reap);
+                    wrap.innerHTML =
+                        '<input type="hidden" name="payload[through_reap]" value="0">' +
+                        '<label style="display:flex;align-items:flex-start;gap:0.45rem;cursor:pointer;margin:0;">' +
+                        '<input type="checkbox" name="payload[through_reap]" value="1"' + (checked ? ' checked' : '') + ' style="margin-top:0.15rem;width:1rem;height:1rem;accent-color:#ea580c;">' +
+                        '<span><strong style="font-size:0.84rem;color:#7c2d12;">Through REAP</strong>' +
+                        '<span style="display:block;font-size:0.76rem;color:#9a3412;margin-top:0.12rem;">Tick for MIS <strong>8.2</strong> (Support through Reap). Counts after approval.</span>' +
+                        '</span></label>';
+                    container.appendChild(wrap);
+
+                    const detailsWrap = document.createElement('div');
+                    detailsWrap.id = 'reap_details_wrap';
+                    detailsWrap.style.cssText = 'display:none;margin-top:0.75rem;flex-direction:column;gap:0.65rem;padding-top:0.65rem;border-top:1px solid #fed7aa;';
+                    wrap.appendChild(detailsWrap);
+                    populateReapDetailsWrap(detailsWrap, false);
+                    const checkbox = wrap.querySelector('input[type="checkbox"]');
+                    if (checkbox) {
+                        checkbox.addEventListener('change', function () {
+                            syncThroughReapDetails(wrap, checkbox);
+                        });
+                        syncThroughReapDetails(wrap, checkbox);
+                    }
                 }
 
                 function appendReapDedicatedField(container) {
@@ -746,6 +827,8 @@
 
                     if (svc.counts_toward_reap_support) {
                         appendReapDedicatedField(box);
+                    } else if (svc.is_convergence) {
+                        appendThroughReapField(box);
                     }
                 }
 

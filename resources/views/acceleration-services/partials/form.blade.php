@@ -290,17 +290,19 @@
                                                 @elseif ($ftype === 'amount')
                                                     @php
                                                         $showAmountWords = in_array($fkey, ['applied_amount', 'sanctioned_amount'], true);
+                                                        $integerAmount = ! empty($field['integer']);
                                                         $amountWordsSeed = is_numeric($oldVal) ? (float) $oldVal : null;
                                                     @endphp
                                                     <div class="accel-input-affix">
                                                         <span class="accel-input-affix__prefix">₹</span>
                                                         <input
                                                             type="number"
-                                                            step="0.01"
+                                                            step="{{ $integerAmount ? '1' : '0.01' }}"
                                                             min="0"
+                                                            @if ($integerAmount) inputmode="numeric" @endif
                                                             name="{{ $fname }}"
                                                             value="{{ is_array($oldVal) ? '' : $oldVal }}"
-                                                            placeholder="0.00"
+                                                            placeholder="{{ $integerAmount ? '0' : '0.00' }}"
                                                             class="{{ $fkey === 'order_value' ? 'accel-order-value' : '' }}{{ $showAmountWords ? ' accel-amount-words-input' : '' }}"
                                                             @if ($showAmountWords) data-amount-words-for="words_{{ $key }}_{{ $fkey }}" @endif
                                                             @if(!empty($field['required'])) data-schema-required="1" @endif
@@ -684,6 +686,15 @@
             const head = clone.querySelector('.accel-item__head');
             if (head) head.appendChild(removeBtn);
         }
+        clone.querySelectorAll('[data-amount-words-for]').forEach((el) => {
+            const oldId = el.getAttribute('data-amount-words-for') || '';
+            const prefix = 'words_' + oldKey + '_';
+            if (!oldId.startsWith(prefix)) return;
+            const newId = 'words_' + newKey + '_' + oldId.slice(prefix.length);
+            const target = clone.querySelector('[id="' + oldId.replace(/"/g, '') + '"]');
+            if (target) target.id = newId;
+            el.setAttribute('data-amount-words-for', newId);
+        });
         clone.querySelectorAll('[name]').forEach((el) => {
             const name = el.getAttribute('name') || '';
             if (name.startsWith('payload[' + oldKey + ']')) {

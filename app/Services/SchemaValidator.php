@@ -118,6 +118,9 @@ class SchemaValidator
 
             case ServiceFieldTypes::NUMBER:
                 $rules[] = 'numeric';
+                if (! empty($field['integer'])) {
+                    $rules[] = 'integer';
+                }
                 if (isset($field['min'])) {
                     $rules[] = 'min:'.(int) $field['min'];
                 }
@@ -128,6 +131,9 @@ class SchemaValidator
 
             case ServiceFieldTypes::AMOUNT:
                 $rules[] = 'numeric';
+                if (! empty($field['integer'])) {
+                    $rules[] = 'integer';
+                }
                 $rules[] = 'min:'.(int) ($field['min'] ?? 0);
                 if (isset($field['max'])) {
                     $rules[] = 'max:'.(int) $field['max'];

@@ -48,11 +48,15 @@ class AccelerationServicesOptionsTest extends TestCase
         $reapSchema = AccelerationItemSchemas::forKey('support_muy_incubatee_reap');
         $this->assertNotEmpty($reapSchema);
         $this->assertSame(
-            ['reap_sector', 'reap_amount', 'reap_activity'],
+            ['reap_sector', 'reap_amount', 'sanctioned_amount', 'reap_activity'],
             array_values(array_map(
                 static fn (array $field): string => (string) ($field['key'] ?? ''),
                 array_filter($reapSchema, static fn (array $field): bool => ($field['key'] ?? '') !== 'service_item_date'),
             )),
         );
+        $sanctioned = collect($reapSchema)->firstWhere('key', 'sanctioned_amount');
+        $this->assertSame('amount', $sanctioned['type'] ?? null);
+        $this->assertFalse((bool) ($sanctioned['required'] ?? true));
+        $this->assertTrue((bool) ($sanctioned['integer'] ?? false));
     }
 }

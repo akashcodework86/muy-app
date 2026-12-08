@@ -336,6 +336,10 @@ class ServiceFieldTypes
                 $normalised['html_input'] = strtolower(trim($row['html_input']));
             }
 
+            if (! empty($row['integer']) && in_array($type, [self::NUMBER, self::AMOUNT], true)) {
+                $normalised['integer'] = true;
+            }
+
             $out[] = $normalised;
         }
 

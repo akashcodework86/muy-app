@@ -19,8 +19,13 @@
         <div class="reap-detail-row">
             <label style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:0.2rem;">
                 {{ $field['label'] }}
-                <span style="color:#b91c1c">*</span>
+                @if (!empty($field['required']))
+                    <span style="color:#b91c1c">*</span>
+                @endif
             </label>
+            @if (!empty($field['help']))
+                <p style="margin:0 0 0.2rem;font-size:0.75rem;color:#71717a;">{{ $field['help'] }}</p>
+            @endif
 
             @if ($type === 'textarea')
                 <textarea
@@ -79,7 +84,33 @@
                     </p>
                 @endif
                 <p style="margin:0.2rem 0 0;font-size:0.75rem;color:#71717a;">Any document type, max 5 MB. Leave empty to keep the current file.</p>
+            @elseif (in_array($type, ['amount', 'number'], true))
+                @php
+                    $wordsId = 'reap_words_'.$key;
+                    $amountValue = is_numeric($currentValue) ? (string) (0 + $currentValue) : '';
+                @endphp
+                <input
+                    type="number"
+                    name="payload[{{ $key }}]"
+                    value="{{ $amountValue }}"
+                    min="0"
+                    step="{{ !empty($field['integer']) ? '1' : 'any' }}"
+                    inputmode="numeric"
+                    placeholder="0"
+                    data-amount-words-for="{{ $wordsId }}"
+                    @if (!empty($field['required'])) data-reap-required="1" @endif
+                    style="width:100%;padding:0.4rem 0.5rem;border:1px solid #d4d4d8;border-radius:6px;font-size:0.85rem;"
+                    @if ($throughReapChecked && !empty($field['required'])) required @endif
+                    @if (! $throughReapChecked) disabled @endif
+                >
+                <p id="{{ $wordsId }}" hidden style="margin:0.35rem 0 0;font-size:0.78rem;font-weight:600;color:#9a3412;line-height:1.35;" aria-live="polite"></p>
             @endif
         </div>
     @endforeach
 </div>
+@include('partials.rupee-amount-words-script')
+<script>
+    if (typeof window.muyBindAmountWords === 'function') {
+        window.muyBindAmountWords(document.getElementById('reap_details_wrap'));
+    }
+</script>

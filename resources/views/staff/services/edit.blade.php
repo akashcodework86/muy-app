@@ -403,6 +403,7 @@
                             el.value = '';
                         } else if (el.tagName !== 'SELECT') {
                             el.value = '';
+                            el.dispatchEvent(new Event('input', { bubbles: true }));
                         } else {
                             el.selectedIndex = 0;
                         }
@@ -450,6 +451,9 @@
                 });
             });
 
+            if (typeof window.muyBindAmountWords === 'function' && reapDetailsWrap) {
+                window.muyBindAmountWords(reapDetailsWrap);
+            }
             if (reapCheckbox) {
                 reapCheckbox.addEventListener('change', syncReapDetails);
                 syncReapDetails();
