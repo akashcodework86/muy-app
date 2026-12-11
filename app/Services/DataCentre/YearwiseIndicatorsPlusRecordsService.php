@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\URL;
  */
 final class YearwiseIndicatorsPlusRecordsService
 {
-    public const CACHE_KEY = 'yearwise_indicators_plus_records_v9';
+    public const CACHE_KEY = 'yearwise_indicators_plus_records_v10';
 
     public const MISSING_LABEL = "don't have";
 
@@ -37,6 +37,7 @@ final class YearwiseIndicatorsPlusRecordsService
         'employed_count', 'loan_taken', 'bank_loan', 'location_type', 'enterprise_name',
         'training_received', 'training_mode', 'info_source', 'techuse', 'sustainability',
         'empwomen', 'challenges', 'expectations', 'form_stage',
+        'business_category', 'business_category_other', 'product_other', 'business_description', 'cohort',
     ];
 
     public const PER_PAGE = 50;
@@ -249,13 +250,14 @@ final class YearwiseIndicatorsPlusRecordsService
     public function onboardingExportHeaders(): array
     {
         return [
-            'FY', 'Source', 'Application No', 'Applicant Name', 'Guardian Name', 'SHG / CBO Name',
+            'FY', 'Source', 'Cohort', 'Application No', 'Applicant Name', 'Guardian Name', 'SHG / CBO Name',
             'Category', 'Gender', 'DOB', 'Caste', 'Education',
             'Phone', 'Alt Mobile', 'Email',
             'District', 'Block', 'Village', 'Pincode', 'Hub',
             'SHG Member', 'SHG Name', 'Lakhpati',
             'ID Proof Type', 'ID Proof Number',
-            'Sector', 'Product', 'Enterprise Name', 'Business Age', 'Turnover last FY',
+            'Business category', 'Business category other', 'Product', 'Product other', 'Business description',
+            'Enterprise Name', 'Business Age', 'Turnover last FY',
             'CFA Registered', 'CFA Registration Type', 'CFA Registration No.',
             'Current Employment', 'Employed Count', 'Loan Taken', 'Bank Loan', 'Location Type',
             'Training Received', 'Training Mode', 'Info Source', 'Tech Use', 'Employs Women', 'Sustainability',
@@ -276,12 +278,13 @@ final class YearwiseIndicatorsPlusRecordsService
     public function marketLinkageExportHeaders(): array
     {
         return [
-            'FY', 'Source', 'Application No', 'Applicant Name', 'Guardian Name', 'SHG / CBO Name',
+            'FY', 'Source', 'Cohort', 'Application No', 'Applicant Name', 'Guardian Name', 'SHG / CBO Name',
             'Category', 'Gender', 'DOB', 'Caste', 'Education',
             'Phone', 'Alt Mobile', 'Email',
             'District', 'Block', 'Village', 'Pincode', 'Hub',
             'SHG Member', 'SHG Name', 'Lakhpati',
-            'Sector', 'Product', 'Enterprise Name', 'Business Age', 'Turnover last FY',
+            'Business category', 'Business category other', 'Product', 'Product other', 'Business description',
+            'Enterprise Name', 'Business Age', 'Turnover last FY',
             'Stage', 'Onboard Status',
             'CFA Registered', 'CFA Registration Type', 'CFA Registration No.',
             'Current Employment', 'Employed Count', 'Loan Taken', 'Bank Loan', 'Location Type',
@@ -298,8 +301,7 @@ final class YearwiseIndicatorsPlusRecordsService
     public function onboardingExportRow(array $row): array
     {
         $missing = self::MISSING_LABEL;
-        $sector = trim((string) ($row['sector'] ?? ''));
-        $product = trim((string) ($row['product'] ?? ''));
+        [$businessCategory, $businessCategoryOther, $product, $productOther] = $this->businessFieldsForExport($row);
         $gst = trim((string) ($row['gst_number'] ?? ''));
         $fssai = trim((string) ($row['fssai_number'] ?? ''));
         $partners = trim((string) ($row['market_partners'] ?? ''));
@@ -317,6 +319,7 @@ final class YearwiseIndicatorsPlusRecordsService
         return [
             (string) ($row['year'] ?? ''),
             (string) ($row['source_label'] ?? ''),
+            (string) ($row['cohort'] ?? ''),
             (string) ($row['application_no'] ?? ''),
             (string) ($row['applicant_name'] ?? ''),
             (string) ($row['guardian_name'] ?? ''),
@@ -339,8 +342,11 @@ final class YearwiseIndicatorsPlusRecordsService
             (string) ($row['lakhpati'] ?? ''),
             (string) ($row['id_proof_type'] ?? ''),
             (string) ($row['id_proof_number'] ?? ''),
-            $sector !== '' ? $sector : $missing,
+            $businessCategory !== '' ? $businessCategory : $missing,
+            $businessCategoryOther,
             $product !== '' ? $product : $missing,
+            $productOther,
+            (string) ($row['business_description'] ?? ''),
             (string) ($row['enterprise_name'] ?? ''),
             (string) ($row['business_age'] ?? ''),
             (string) ($row['turnover_last_fy'] ?? ''),
@@ -394,9 +400,12 @@ final class YearwiseIndicatorsPlusRecordsService
             }
         }
 
+        [$businessCategory, $businessCategoryOther, $product, $productOther] = $this->businessFieldsForExport($row);
+
         return [
             (string) ($row['year'] ?? ''),
             (string) ($row['source_label'] ?? ''),
+            (string) ($row['cohort'] ?? ''),
             (string) ($row['application_no'] ?? ''),
             (string) ($row['applicant_name'] ?? ''),
             (string) ($row['guardian_name'] ?? ''),
@@ -417,8 +426,11 @@ final class YearwiseIndicatorsPlusRecordsService
             (string) ($row['is_member'] ?? ''),
             (string) ($row['shg_name'] ?? ''),
             (string) ($row['lakhpati'] ?? ''),
-            (string) ($row['sector'] ?? ''),
-            (string) ($row['product'] ?? ''),
+            $businessCategory,
+            $businessCategoryOther,
+            $product,
+            $productOther,
+            (string) ($row['business_description'] ?? ''),
             (string) ($row['enterprise_name'] ?? ''),
             (string) ($row['business_age'] ?? ''),
             (string) ($row['turnover_last_fy'] ?? ''),
@@ -458,7 +470,8 @@ final class YearwiseIndicatorsPlusRecordsService
             'year', 'source_label', 'application_no', 'applicant_name', 'guardian_name', 'shg_cbo_name',
             'cfa_category', 'gender', 'dob', 'caste', 'education', 'phone', 'alt_mobile', 'email',
             'district', 'block', 'village', 'pincode', 'hub', 'is_member', 'shg_name', 'lakhpati',
-            'id_proof_type', 'id_proof_number', 'sector', 'product', 'enterprise_name', 'business_age',
+            'id_proof_type', 'id_proof_number', 'sector', 'business_category', 'business_category_other',
+            'product', 'product_other', 'business_description', 'cohort', 'enterprise_name', 'business_age',
             'turnover_last_fy', 'is_registered', 'registration_type', 'cfa_registration_number',
             'current_employment', 'employed_count', 'loan_taken', 'bank_loan', 'location_type',
             'training_received', 'training_mode', 'info_source', 'techuse', 'empwomen', 'sustainability',
@@ -593,7 +606,10 @@ final class YearwiseIndicatorsPlusRecordsService
                         (string) ($row['district'] ?? ''),
                         (string) ($row['block'] ?? ''),
                         (string) ($row['sector'] ?? ''),
+                        (string) ($row['business_category'] ?? ''),
                         (string) ($row['product'] ?? ''),
+                        (string) ($row['product_other'] ?? ''),
+                        (string) ($row['cohort'] ?? ''),
                         (string) ($row['service_label'] ?? ''),
                         (string) ($row['service_number'] ?? ''),
                         (string) ($row['category'] ?? ''),
@@ -742,6 +758,7 @@ final class YearwiseIndicatorsPlusRecordsService
             'block' => (string) ($item['block'] ?? ''),
             'sector' => (string) ($item['sector'] ?? ''),
             'product' => (string) ($item['product'] ?? ''),
+            'cohort' => (string) ($item['batch_name'] ?? ''),
             'service_number' => $serviceNumber,
             'market_links' => $marketLinks,
             'spoc' => (string) ($item['spoc'] ?? ''),
@@ -1077,16 +1094,18 @@ final class YearwiseIndicatorsPlusRecordsService
                         if (($existing['block'] ?? '') === '') {
                             $existing['block'] = trim((string) ($p2->block ?? ''));
                         }
-                        if (($existing['sector'] ?? '') === '') {
-                            $existing['sector'] = trim((string) ($p2->business_category ?? ''));
+                        $p2Category = trim((string) ($p2->business_category ?? ''));
+                        if (($existing['sector'] ?? '') === '' && $p2Category !== '') {
+                            $existing['sector'] = $p2Category;
+                        }
+                        if (($existing['business_category'] ?? '') === '' && $p2Category !== '') {
+                            $existing['business_category'] = $p2Category;
                         }
                         if (($existing['product'] ?? '') === '') {
-                            $product = trim((string) ($p2->product ?? ''));
-                            $other = trim((string) ($p2->other_product ?? ''));
-                            if ($product === '' || strcasecmp($product, 'Others') === 0) {
-                                $product = $other !== '' ? $other : $product;
-                            }
-                            $existing['product'] = $product;
+                            $existing['product'] = trim((string) ($p2->product ?? ''));
+                        }
+                        if (($existing['product_other'] ?? '') === '') {
+                            $existing['product_other'] = trim((string) ($p2->other_product ?? ''));
                         }
                         $byApp[$appNo] = $existing;
                     }
@@ -1182,6 +1201,9 @@ final class YearwiseIndicatorsPlusRecordsService
             if (trim((string) ($row['product'] ?? '')) === '' && $extra) {
                 $row['product'] = (string) ($extra['product'] ?? '');
             }
+            if (trim((string) ($row['cohort'] ?? '')) === '' && $extra) {
+                $row['cohort'] = (string) ($extra['cohort'] ?? '');
+            }
 
             $hint = $metric.' '.(string) ($row['service_label'] ?? '').' '.(string) ($row['category'] ?? '');
             $serviceNumber = ServiceRegistrationNumberExtractor::usable(
@@ -1238,6 +1260,12 @@ final class YearwiseIndicatorsPlusRecordsService
                 }
                 if (trim((string) ($row['email'] ?? '')) === '' && trim((string) ($extra['email'] ?? '')) !== '') {
                     $row['email'] = (string) $extra['email'];
+                }
+                foreach (['sector', 'business_category', 'business_category_other', 'product', 'product_other', 'business_description', 'form_stage'] as $businessKey) {
+                    $incoming = trim((string) ($extra[$businessKey] ?? ''));
+                    if ($incoming !== '') {
+                        $row[$businessKey] = $incoming;
+                    }
                 }
             }
 
@@ -1483,18 +1511,70 @@ final class YearwiseIndicatorsPlusRecordsService
     }
 
     /**
+     * Selected business category and product, kept apart from the free-text "other" answers.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array{0: string, 1: string, 2: string, 3: string}
+     */
+    private function businessFieldsForExport(array $row): array
+    {
+        $missing = self::MISSING_LABEL;
+        $category = trim((string) ($row['business_category'] ?? ''));
+        if ($category === '' || $category === $missing) {
+            $category = trim((string) ($row['sector'] ?? ''));
+        }
+        if ($category === $missing) {
+            $category = '';
+        }
+        $categoryOther = trim((string) ($row['business_category_other'] ?? ''));
+        if ($categoryOther === $missing) {
+            $categoryOther = '';
+        }
+        $product = trim((string) ($row['product'] ?? ''));
+        if ($product === $missing) {
+            $product = '';
+        }
+        $productOther = trim((string) ($row['product_other'] ?? ''));
+        if ($productOther === $missing) {
+            $productOther = '';
+        }
+
+        return [$category, $categoryOther, $product, $productOther];
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  list<string>  $keys
+     */
+    private function firstPayloadString(array $payload, array $keys): string
+    {
+        foreach ($keys as $key) {
+            if (! array_key_exists($key, $payload)) {
+                continue;
+            }
+            $value = $this->flattenPayloadValue($payload[$key]);
+            if ($value !== '' && strcasecmp($value, 'null') !== 0) {
+                return $value;
+            }
+        }
+
+        return '';
+    }
+
+    /**
      * @param  array<string, mixed>  $payload
      * @return array<string, string>
      */
     private function profileFromCfaPayload(array $payload, string $phone = '', string $applicantName = ''): array
     {
-        $product = trim((string) ($payload['product'] ?? ''));
-        if ($product === '' || strcasecmp($product, 'Others') === 0) {
-            $other = trim((string) ($payload['other_product'] ?? ''));
-            if ($other !== '') {
-                $product = $other;
-            }
-        }
+        $product = $this->firstPayloadString($payload, ['product', 'app_product']);
+        $productOther = $this->firstPayloadString($payload, ['other_product', 'app_other_product']);
+        $businessCategory = $this->firstPayloadString($payload, [
+            'business_category', 'app_business_category', 'sector', 'cohort_or_sector',
+        ]);
+        $businessCategoryOther = $this->firstPayloadString($payload, [
+            'business_category_other', 'cohort_or_sector_other', 'sector_other', 'other_business_category',
+        ]);
 
         $name = trim((string) ($payload['applicant_name'] ?? ''));
         if ($name === '') {
@@ -1507,8 +1587,11 @@ final class YearwiseIndicatorsPlusRecordsService
         $profile = $this->emptyOnboardingProfile();
         $profile['phone'] = $phone !== '' ? $phone : trim((string) ($payload['phone'] ?? ''));
         $profile['block'] = trim((string) ($payload['block'] ?? ($payload['block_name'] ?? '')));
-        $profile['sector'] = trim((string) ($payload['business_category'] ?? ($payload['sector'] ?? '')));
+        $profile['sector'] = $businessCategory;
+        $profile['business_category'] = $businessCategory;
+        $profile['business_category_other'] = $businessCategoryOther;
         $profile['product'] = $product;
+        $profile['product_other'] = $productOther;
         $profile['cfa_name'] = $name;
         $profile['hub'] = trim((string) ($payload['hub'] ?? ''));
         $profile['cfa_category'] = trim((string) ($payload['category'] ?? ''));
@@ -1599,7 +1682,7 @@ final class YearwiseIndicatorsPlusRecordsService
             'Email', 'FatherName', 'City', 'Pincode', 'Address', 'hub', 'business_desp',
             'idea', 'idea2', 'other_idea', 'enterprise_name', 'registered', 'registered_in',
             'avg_turnover', 'pre_turnover', 'loan', 'loan_amount',
-            'current_emp', 'job_count', 'ApplicationDate',
+            'current_emp', 'job_count', 'ApplicationDate', 'Occupationtype',
         ];
         $select = array_values(array_intersect($wanted, $available));
         if ($select === [] || ! in_array('ApplicationNumber', $select, true)) {
@@ -1618,16 +1701,24 @@ final class YearwiseIndicatorsPlusRecordsService
                 }
                 $existing = $byApp[$appNo] ?? $this->emptyOnboardingProfile();
                 $sector = $this->objStr($row, 'idea');
-                if ($sector === '') {
-                    $sector = $this->objStr($row, 'idea2');
+                $idea2 = $this->objStr($row, 'idea2');
+                $otherIdea = $this->objStr($row, 'other_idea');
+                $description = $this->objStr($row, 'business_desp');
+                $isOther = static fn (string $value): bool => in_array(mb_strtolower($value), ['other', 'others'], true);
+                $product = '';
+                $productOther = '';
+                if ($idea2 !== '' && ! $isOther($idea2)) {
+                    $product = $idea2;
+                } elseif ($isOther($idea2)) {
+                    $product = 'Others';
+                    $productOther = $otherIdea !== '' ? $otherIdea : $description;
+                } elseif ($description !== '') {
+                    $product = $description;
                 }
-                if ($sector === '') {
-                    $sector = $this->objStr($row, 'other_idea');
+                if ($sector === '' && $idea2 !== '' && ! $isOther($idea2)) {
+                    $sector = $idea2;
                 }
-                $product = $this->objStr($row, 'business_desp');
-                if ($product === '') {
-                    $product = $this->objStr($row, 'enterprise_name');
-                }
+                $categoryOther = ($sector !== '' && $isOther($sector)) ? $otherIdea : '';
                 // Prefer avg_turnover; fall back to pre_turnover (same as HomestayDetailsPackService).
                 $turnover = $this->objStr($row, 'avg_turnover');
                 if ($turnover === '' || strcasecmp($turnover, 'null') === 0 || strcasecmp($turnover, 'na') === 0) {
@@ -1640,7 +1731,12 @@ final class YearwiseIndicatorsPlusRecordsService
                     'phone' => $this->objStr($row, 'MobileNumber'),
                     'block' => $this->objStr($row, 'City'),
                     'sector' => $sector,
+                    'business_category' => $sector,
+                    'business_category_other' => $categoryOther,
                     'product' => $product,
+                    'product_other' => $productOther,
+                    'business_description' => ($description !== '' && $description !== $product && $description !== $productOther) ? $description : '',
+                    'form_stage' => $this->objStr($row, 'Occupationtype'),
                     'cfa_name' => $this->objStr($row, 'FullName'),
                     'hub' => $this->objStr($row, 'hub'),
                     'gender' => $this->objStr($row, 'gender'),
@@ -1735,14 +1831,12 @@ final class YearwiseIndicatorsPlusRecordsService
                     continue;
                 }
                 $existing = $byApp[$appNo] ?? $this->emptyOnboardingProfile();
-                $product = trim((string) ($row->product ?? ''));
-                $other = trim((string) ($row->other_product ?? ''));
-                if ($product === '' || strcasecmp($product, 'Others') === 0) {
-                    $product = $other !== '' ? $other : $product;
-                }
+                $category = trim((string) ($row->business_category ?? ''));
                 $incoming = [
-                    'sector' => trim((string) ($row->business_category ?? '')),
-                    'product' => $product,
+                    'sector' => $category,
+                    'business_category' => $category,
+                    'product' => trim((string) ($row->product ?? '')),
+                    'product_other' => trim((string) ($row->other_product ?? '')),
                     'cfa_category' => $this->objStr($row, 'category'),
                     'form_stage' => $this->objStr($row, 'form_stage'),
                 ];

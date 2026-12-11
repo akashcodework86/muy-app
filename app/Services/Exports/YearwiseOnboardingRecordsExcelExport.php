@@ -65,10 +65,27 @@ final class YearwiseOnboardingRecordsExcelExport
         mkdir($workDir.'/xl/_rels', 0755, true);
         mkdir($workDir.'/_rels', 0755, true);
 
-        $headers = ($filters['metric'] ?? '') === 'market_linkage'
+        $isMarket = ($filters['metric'] ?? '') === 'market_linkage';
+        $headers = $isMarket
             ? $records->marketLinkageExportHeaders()
             : $records->onboardingExportHeaders();
         $years = $records->yearsForFilters($filters);
+
+        $lines = [];
+        $indexesByYear = [];
+        foreach ($years as $fy) {
+            $indexesByYear[(string) $fy] = [];
+        }
+        foreach ($rows as $row) {
+            $lines[] = $isMarket
+                ? $records->marketLinkageExportRow($row)
+                : $records->onboardingExportRow($row);
+            $fy = (string) ($row['year'] ?? '');
+            if (! isset($indexesByYear[$fy])) {
+                $indexesByYear[$fy] = [];
+            }
+            $indexesByYear[$fy][] = count($lines) - 1;
+        }
 
         $sheetMetas = [];
         $n = 1;
@@ -76,19 +93,18 @@ final class YearwiseOnboardingRecordsExcelExport
         $this->writeSummarySheetXml($workDir.'/xl/worksheets/sheet'.$n.'.xml', $rows, $years, $filters);
         $sheetMetas[] = ['name' => 'Summary', 'id' => $n, 'file' => 'worksheets/sheet'.$n.'.xml'];
         $n++;
+        unset($rows);
 
-        $this->writeListSheetXml($workDir.'/xl/worksheets/sheet'.$n.'.xml', $headers, $rows, $records, $filters, null);
+        $this->writePreparedSheetXml($workDir.'/xl/worksheets/sheet'.$n.'.xml', $headers, $lines, null);
         $sheetMetas[] = ['name' => 'Combined', 'id' => $n, 'file' => 'worksheets/sheet'.$n.'.xml'];
         $n++;
 
         foreach ($years as $fy) {
-            $this->writeListSheetXml(
+            $this->writePreparedSheetXml(
                 $workDir.'/xl/worksheets/sheet'.$n.'.xml',
                 $headers,
-                $rows,
-                $records,
-                $filters,
-                (string) $fy,
+                $lines,
+                $indexesByYear[(string) $fy] ?? [],
             );
             $sheetMetas[] = ['name' => $this->sheetTitle((string) $fy), 'id' => $n, 'file' => 'worksheets/sheet'.$n.'.xml'];
             $n++;
@@ -194,7 +210,7 @@ final class YearwiseOnboardingRecordsExcelExport
         ]);
         $this->writeRow($fh, 6, $isMarket
             ? ['Year', 'Records', 'Onboarded', 'With turnover', 'With stage']
-            : ['Year', 'Onboarded', 'With sector', 'With product', 'With GSTIN', 'With FSSAI', 'With market linkage'], 1);
+            : ['Year', 'Onboarded', 'With business category', 'With product', 'With GSTIN', 'With FSSAI', 'With market linkage'], 1);
 
         $r = 7;
         foreach ($byYear as $fy => $counts) {
@@ -242,30 +258,26 @@ final class YearwiseOnboardingRecordsExcelExport
 
     /**
      * @param  list<string>  $headers
-     * @param  list<array<string, mixed>>  $rows
+     * @param  list<list<string>>  $lines
+     * @param  list<int>|null  $indexes  Null writes every prepared line.
      */
-    private function writeListSheetXml(
-        string $path,
-        array $headers,
-        array $rows,
-        YearwiseIndicatorsPlusRecordsService $records,
-        array $filters,
-        ?string $onlyYear,
-    ): void {
+    private function writePreparedSheetXml(string $path, array $headers, array $lines, ?array $indexes): void
+    {
         $colCount = count($headers);
         $lastCol = $this->colLetter($colCount);
         $fh = $this->openSheet($path, 'A2');
         $this->writeRow($fh, 1, $headers, 1);
         $r = 2;
-        $isMarket = ($filters['metric'] ?? '') === 'market_linkage';
-        foreach ($rows as $row) {
-            if ($onlyYear !== null && (string) ($row['year'] ?? '') !== $onlyYear) {
-                continue;
+        if ($indexes === null) {
+            foreach ($lines as $line) {
+                $this->writeRow($fh, $r, $line);
+                $r++;
             }
-            $this->writeRow($fh, $r, $isMarket
-                ? $records->marketLinkageExportRow($row)
-                : $records->onboardingExportRow($row));
-            $r++;
+        } else {
+            foreach ($indexes as $index) {
+                $this->writeRow($fh, $r, $lines[$index]);
+                $r++;
+            }
         }
         $lastDataRow = max(1, $r - 1);
         $this->closeSheet($fh, 'A1:'.$lastCol.$lastDataRow);

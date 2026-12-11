@@ -36,8 +36,10 @@ class YearwiseOnboardingRecordsExportTest extends TestCase
         $this->assertSame("don't have", $byHeader['FSSAI Licence No.']);
         $this->assertSame("don't have", $byHeader['Market linkage partners']);
         $this->assertSame("don't have", $byHeader['Market linkage links']);
-        $this->assertSame("don't have", $byHeader['Sector']);
+        $this->assertSame("don't have", $byHeader['Business category']);
         $this->assertSame("don't have", $byHeader['Product']);
+        $this->assertSame('', $byHeader['Product other']);
+        $this->assertSame('', $byHeader['Cohort']);
         $this->assertArrayHasKey('Stage', $byHeader);
         $this->assertArrayHasKey('Onboard Status', $byHeader);
     }
@@ -100,12 +102,43 @@ class YearwiseOnboardingRecordsExportTest extends TestCase
         ]);
 
         $byHeader = array_combine($headers, $row);
-        $this->assertSame('Food Processing', $byHeader['Sector']);
+        $this->assertSame('Food Processing', $byHeader['Business category']);
         $this->assertSame('Pickle', $byHeader['Product']);
+        $this->assertSame('', $byHeader['Product other']);
         $this->assertSame('05ABCDE1234F1Z5', $byHeader['GSTIN']);
         $this->assertSame('12224000000123', $byHeader['FSSAI Licence No.']);
         $this->assertSame('Amazon | Local haat', $byHeader['Market linkage partners']);
         $this->assertSame('https://amazon.in/shop', $byHeader['Market linkage links']);
+    }
+
+    #[Test]
+    public function export_keeps_product_choice_and_other_text_separate(): void
+    {
+        $service = app(YearwiseIndicatorsPlusRecordsService::class);
+        $headers = $service->onboardingExportHeaders();
+        $row = $service->onboardingExportRow([
+            'year' => '2024-25',
+            'cohort' => 'Phase 2 Batch A',
+            'cfa_category' => 'Individual',
+            'sector' => 'Others',
+            'business_category' => 'Others',
+            'business_category_other' => 'Homestay',
+            'product' => 'Others',
+            'product_other' => 'Herbal soap',
+            'turnover_last_fy' => '180000',
+            'enterprise_name' => 'Hill Soap',
+        ]);
+
+        $this->assertSame(count($headers), count($row));
+        $byHeader = array_combine($headers, $row);
+        $this->assertSame('Phase 2 Batch A', $byHeader['Cohort']);
+        $this->assertSame('Individual', $byHeader['Category']);
+        $this->assertSame('Others', $byHeader['Business category']);
+        $this->assertSame('Homestay', $byHeader['Business category other']);
+        $this->assertSame('Others', $byHeader['Product']);
+        $this->assertSame('Herbal soap', $byHeader['Product other']);
+        $this->assertSame('180000', $byHeader['Turnover last FY']);
+        $this->assertSame('Hill Soap', $byHeader['Enterprise Name']);
     }
 
     #[Test]

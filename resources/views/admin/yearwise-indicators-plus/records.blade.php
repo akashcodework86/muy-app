@@ -16,7 +16,10 @@
     $showApplicantExtras = $isOnboarding || $isMarketLinkage;
     $showLinks = $isMarketLinkage || $isOnboarding;
     $missingLabel = \App\Services\DataCentre\YearwiseIndicatorsPlusRecordsService::MISSING_LABEL;
-    $colspan = 12 + ($showLinks ? 1 : 0) + ($isOnboarding ? 3 : 0) + ($isMarketLinkage ? 3 : 0);
+    $present = static fn ($v) => $v !== null && trim((string) $v) !== '';
+    $colspan = $isOnboarding
+        ? 19
+        : 12 + ($showLinks ? 1 : 0) + ($isMarketLinkage ? 3 : 0);
 @endphp
 <style>
 .yi-rec-nav{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;margin-bottom:.75rem;font-size:.86rem}
@@ -40,7 +43,7 @@
 .yi-rec-btn--xlsx{background:#065f46;color:#fff}
 .yi-rec-btn--csv{background:#f1f5f9;color:#334155;border:1px solid #d4d4d8}
 .yi-rec-table-wrap{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:auto;max-height:calc(100vh - 220px)}
-.yi-rec-table{width:100%;border-collapse:collapse;font-size:.84rem;min-width:1680px}
+.yi-rec-table{width:100%;border-collapse:collapse;font-size:.84rem;min-width:2200px}
 .yi-rec-table th,.yi-rec-table td{padding:.55rem .65rem;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top}
 .yi-rec-table th{font-size:.7rem;text-transform:uppercase;letter-spacing:.03em;color:#64748b;background:#f8fafc;position:sticky;top:0;z-index:1}
 .yi-rec-table tbody tr:hover{background:#fffbeb}
@@ -99,8 +102,9 @@
             @endif
         @elseif ($metric === 'onboarding')
             Onboarding list includes Verified incubatees plus JIT and Lakhpati Didi rows that feed the Plus matrix
-            (notably FY 2023-24). Sector, product, GSTIN, FSSAI licence and market-linkage partners are joined from CFA
-            and service records. Missing GST / FSSAI / market linkage is shown as “{{ $missingLabel }}”.
+            (notably FY 2023-24). Personal details, cohort, business category, product and the “other” text,
+            turnover and enterprise fields are joined from the application that owns the row.
+            Missing GST / FSSAI / market linkage is shown as “{{ $missingLabel }}”.
             Excel export has a Summary sheet, one Combined list, and a sheet per financial year.
         @else
             CFA achievement rows for the selected scope. Registration number appears when present on the application.
@@ -204,12 +208,17 @@
                 <th>Application No.</th>
                 <th>Phone</th>
                 <th>Location</th>
-                <th>Sector / Product</th>
                 @if ($isOnboarding)
-                    <th>CFA</th>
+                    <th>Cohort</th>
+                    <th>Category</th>
+                    <th>Business</th>
+                    <th>Product</th>
+                    <th>Enterprise</th>
+                    <th>Stage</th>
                     <th>GSTIN</th>
                     <th>FSSAI</th>
                 @else
+                    <th>Sector / Product</th>
                     <th>{{ $regLabel }}</th>
                 @endif
                 @if ($isMarketLinkage)
@@ -245,8 +254,38 @@
                     $block = $dash($row['block'] ?? '');
                     $sectorRaw = trim((string) ($row['sector'] ?? ''));
                     $productRaw = trim((string) ($row['product'] ?? ''));
+                    $businessRaw = trim((string) ($row['business_category'] ?? ''));
+                    if (($businessRaw === '' || $businessRaw === $missingLabel) && $sectorRaw !== '' && $sectorRaw !== $missingLabel) {
+                        $businessRaw = $sectorRaw;
+                    }
+                    $businessOtherRaw = trim((string) ($row['business_category_other'] ?? ''));
+                    $productOtherRaw = trim((string) ($row['product_other'] ?? ''));
                     $sector = $dash($sectorRaw === $missingLabel ? '' : $sectorRaw);
                     $product = $dash($productRaw === $missingLabel ? '' : $productRaw);
+                    $businessCategory = $dash($businessRaw === $missingLabel ? '' : $businessRaw);
+                    $businessOther = $dash($businessOtherRaw === $missingLabel ? '' : $businessOtherRaw);
+                    $productOther = $dash($productOtherRaw === $missingLabel ? '' : $productOtherRaw);
+                    $businessDescription = $dash($row['business_description'] ?? '');
+                    $cohort = $dash($row['cohort'] ?? '');
+                    $dob = $dash($row['dob'] ?? '');
+                    $caste = $dash($row['caste'] ?? '');
+                    $altMobile = $dash($row['alt_mobile'] ?? '');
+                    $pincode = $dash($row['pincode'] ?? '');
+                    $hub = $dash($row['hub'] ?? '');
+                    $idProofType = $dash($row['id_proof_type'] ?? '');
+                    $idProofNumber = $dash($row['id_proof_number'] ?? '');
+                    $enterpriseName = $dash($row['enterprise_name'] ?? '');
+                    $businessAge = $dash($row['business_age'] ?? '');
+                    $registered = $dash($row['is_registered'] ?? '');
+                    $registrationType = $dash($row['registration_type'] ?? '');
+                    $registrationNo = $dash($row['cfa_registration_number'] ?? '');
+                    $employment = $dash($row['current_employment'] ?? '');
+                    $employedCount = $dash($row['employed_count'] ?? '');
+                    $loanTaken = $dash($row['loan_taken'] ?? '');
+                    $bankLoan = $dash($row['bank_loan'] ?? '');
+                    $locationType = $dash($row['location_type'] ?? '');
+                    $trainingReceived = $dash($row['training_received'] ?? '');
+                    $isMember = $dash($row['is_member'] ?? '');
                     $serviceNumber = $dash($row['service_number'] ?? '');
                     $marketLinks = is_array($row['market_links'] ?? null) ? $row['market_links'] : [];
                     $gstNumber = trim((string) ($row['gst_number'] ?? $missingLabel));
@@ -275,9 +314,17 @@
                         @else
                             <span class="yi-rec-muted">—</span>
                         @endif
-                        @if ($showApplicantExtras && ($gender || $cfaCategory || $guardian || $email || ($isMarketLinkage && ($education || $shg))))
-                            @if ($cfaCategory || $gender)
+                        @if ($showApplicantExtras && ($gender || $guardian || $email || $dob || $caste || $education || $altMobile || $isMember || $shg || $idProofType || $idProofNumber || ($isMarketLinkage && $cfaCategory)))
+                            @if ($isMarketLinkage && ($cfaCategory || $gender))
                                 <div class="yi-rec-sub">{{ trim(implode(' · ', array_filter([$cfaCategory, $gender]))) }}</div>
+                            @elseif ($gender)
+                                <div class="yi-rec-sub">{{ $gender }}</div>
+                            @endif
+                            @if ($dob)
+                                <div class="yi-rec-sub">DOB: {{ $dob }}</div>
+                            @endif
+                            @if ($caste || $education)
+                                <div class="yi-rec-sub">{{ trim(implode(' · ', array_filter([$caste, $education]))) }}</div>
                             @endif
                             @if ($guardian)
                                 <div class="yi-rec-sub">Guardian: {{ $guardian }}</div>
@@ -285,13 +332,20 @@
                             @if ($email)
                                 <div class="yi-rec-sub">{{ $email }}</div>
                             @endif
-                            @if ($isMarketLinkage && ($education || $shg))
-                                @if ($education)
-                                    <div class="yi-rec-sub">{{ $education }}</div>
-                                @endif
-                                @if ($shg)
-                                    <div class="yi-rec-sub">SHG: {{ $shg }}</div>
-                                @endif
+                            @if ($altMobile)
+                                <div class="yi-rec-sub">Alt: {{ $altMobile }}</div>
+                            @endif
+                            @if ($isMember)
+                                <div class="yi-rec-sub">SHG member: {{ $isMember }}</div>
+                            @endif
+                            @if ($shg)
+                                <div class="yi-rec-sub">SHG: {{ $shg }}</div>
+                            @endif
+                            @if (trim((string) ($row['lakhpati'] ?? '')) !== '')
+                                <div class="yi-rec-sub">Lakhpati: {{ $row['lakhpati'] }}</div>
+                            @endif
+                            @if ($idProofType || $idProofNumber)
+                                <div class="yi-rec-sub">{{ trim(implode(' ', array_filter([$idProofType, $idProofNumber]))) }}</div>
                             @endif
                         @endif
                     </td>
@@ -304,35 +358,67 @@
                     </td>
                     <td>{{ $phone ?? '—' }}</td>
                     <td class="yi-rec-loc">
-                        @if ($district || $block || ($isMarketLinkage && $village))
+                        @if ($district || $block || $village || $pincode || $hub)
                             <div>{{ $district ?? '—' }}</div>
                             @if ($block)
                                 <div class="yi-rec-sub">{{ $block }}</div>
                             @endif
-                            @if ($isMarketLinkage && $village)
+                            @if ($village)
                                 <div class="yi-rec-sub">{{ $village }}</div>
+                            @endif
+                            @if ($pincode)
+                                <div class="yi-rec-sub">{{ $pincode }}</div>
+                            @endif
+                            @if ($hub)
+                                <div class="yi-rec-sub">{{ $hub }}</div>
                             @endif
                         @else
                             <span class="yi-rec-muted">—</span>
                         @endif
                     </td>
-                    <td>
-                        @if ($sector || $product)
-                            @if ($sector)<div>{{ $sector }}</div>@endif
-                            @if ($product)<div class="yi-rec-sub">{{ $product }}</div>@endif
-                        @else
-                            <span class="{{ $isOnboarding ? 'yi-rec-missing' : 'yi-rec-muted' }}">{{ $isOnboarding ? $missingLabel : '—' }}</span>
-                        @endif
-                    </td>
                     @if ($isOnboarding)
+                        <td>{{ $cohort ?? '—' }}</td>
+                        <td>{{ $cfaCategory ?? '—' }}</td>
                         <td>
-                            @if ($education || $shg || $village || ($row['lakhpati'] ?? '') !== '')
-                                @if ($education)<div>{{ $education }}</div>@endif
-                                @if ($shg)<div class="yi-rec-sub">SHG: {{ $shg }}</div>@endif
-                                @if ($village)<div class="yi-rec-sub">{{ $village }}</div>@endif
-                                @if (trim((string) ($row['lakhpati'] ?? '')) !== '')
-                                    <div class="yi-rec-sub">Lakhpati: {{ $row['lakhpati'] }}</div>
+                            @if ($businessCategory || $businessOther)
+                                @if ($businessCategory)<div>{{ $businessCategory }}</div>@endif
+                                @if ($businessOther)<div class="yi-rec-sub">Other: {{ $businessOther }}</div>@endif
+                            @else
+                                <span class="yi-rec-missing">{{ $missingLabel }}</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if ($present($product) || $present($productOther) || $present($businessDescription))
+                                @if ($present($product))<div>{{ $product }}</div>@endif
+                                @if ($present($productOther))<div class="yi-rec-sub">Other: {{ $productOther }}</div>@endif
+                                @if ($present($businessDescription) && $businessDescription !== $product)<div class="yi-rec-sub">{{ $businessDescription }}</div>@endif
+                            @else
+                                <span class="yi-rec-missing">{{ $missingLabel }}</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if ($present($enterpriseName) || $present($businessAge) || $present($turnover) || $present($locationType) || $present($employment) || $present($employedCount) || $present($loanTaken) || $present($bankLoan) || $present($trainingReceived))
+                                @if ($present($enterpriseName))<div>{{ $enterpriseName }}</div>@endif
+                                @if ($present($turnover))<div class="yi-rec-sub">Turnover: {{ $turnover }}</div>@endif
+                                @if ($present($businessAge))<div class="yi-rec-sub">Age: {{ $businessAge }}</div>@endif
+                                @if ($present($locationType))<div class="yi-rec-sub">Location: {{ $locationType }}</div>@endif
+                                @if ($present($employment) || $present($employedCount))
+                                    <div class="yi-rec-sub">Employment: {{ trim(implode(' · ', array_filter([$employment, $employedCount], $present))) }}</div>
                                 @endif
+                                @if ($present($loanTaken) || $present($bankLoan))
+                                    <div class="yi-rec-sub">Loan: {{ trim(implode(' · ', array_filter([$loanTaken, $bankLoan], $present))) }}</div>
+                                @endif
+                                @if ($present($trainingReceived))<div class="yi-rec-sub">Training: {{ $trainingReceived }}</div>@endif
+                            @else
+                                <span class="yi-rec-muted">—</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if ($formStage || $registered || $registrationType || $registrationNo)
+                                @if ($formStage)<div>{{ $formStage }}</div>@endif
+                                @if ($registered)<div class="yi-rec-sub">Registered: {{ $registered }}</div>@endif
+                                @if ($registrationType)<div class="yi-rec-sub">{{ $registrationType }}</div>@endif
+                                @if ($registrationNo)<div class="yi-rec-sub yi-rec-mono">{{ $registrationNo }}</div>@endif
                             @else
                                 <span class="yi-rec-muted">—</span>
                             @endif
@@ -352,6 +438,14 @@
                             @endif
                         </td>
                     @else
+                    <td>
+                        @if ($sector || $product)
+                            @if ($sector)<div>{{ $sector }}</div>@endif
+                            @if ($product)<div class="yi-rec-sub">{{ $product }}</div>@endif
+                        @else
+                            <span class="yi-rec-muted">—</span>
+                        @endif
+                    </td>
                     <td>
                         @if ($serviceNumber)
                             <span class="yi-rec-mono">{{ $serviceNumber }}</span>
