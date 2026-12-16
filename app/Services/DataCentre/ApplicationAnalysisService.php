@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
 
 class ApplicationAnalysisService
 {
-    public const PHASES = ['combined', 'phase1', 'phase2', 'phase3'];
+    public const PHASES = ['combined', 'phase23', 'phase1', 'phase2', 'phase3'];
 
     public const CACHE_TTL = 300;
 
@@ -76,6 +76,7 @@ class ApplicationAnalysisService
                 'phase1' => $this->safeAnalysis(fn () => $this->phase1Analysis()),
                 'phase2' => $this->safeAnalysis(fn () => $this->phase2Analysis()),
                 'phase3' => $this->safeAnalysis(fn () => $this->phase3->applicationAnalysisForPhase3($dataScope, $filter)),
+                'phase23' => $this->phase23Analysis(),
                 default => $this->combinedAnalysis(),
             };
 
@@ -116,6 +117,7 @@ class ApplicationAnalysisService
             'phase1' => 'Phase 1 (FY 2024–25)',
             'phase2' => 'Phase 2 (FY 2025–26)',
             'phase3' => 'Phase 3 (FY 2026–27)',
+            'phase23' => 'Combine (Phase 2 + Phase 3) (2025–2027)',
             default => 'All phases (Phase 1 + 2 + 3)',
         };
     }
@@ -235,6 +237,19 @@ class ApplicationAnalysisService
     {
         return $this->mergeAnalyses([
             $this->safeAnalysis(fn () => $this->phase1Analysis()),
+            $this->safeAnalysis(fn () => $this->phase2Analysis()),
+            $this->safeAnalysis(fn () => $this->phase3->applicationAnalysisForPhase3($this->dataScope, $this->filter)),
+        ]);
+    }
+
+    /**
+     * Phase 2 (FY 2025–26) plus Phase 3 (FY 2026–27). Copied Phase 2 rows inside Phase 3 are already excluded from the Phase 3 query.
+     *
+     * @return array<string, mixed>
+     */
+    private function phase23Analysis(): array
+    {
+        return $this->mergeAnalyses([
             $this->safeAnalysis(fn () => $this->phase2Analysis()),
             $this->safeAnalysis(fn () => $this->phase3->applicationAnalysisForPhase3($this->dataScope, $this->filter)),
         ]);

@@ -21,6 +21,15 @@ class DataCentreFilter
         return new self(null, null, null, null, null);
     }
 
+    public function withoutDates(): self
+    {
+        if ($this->dateFrom === null && $this->dateTo === null) {
+            return $this;
+        }
+
+        return new self($this->districtId, $this->quarter, $this->fiscalMonth, null, null);
+    }
+
     public static function fromRequest(Request $request): self
     {
         $quarter = $request->query('quarter');

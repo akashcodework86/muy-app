@@ -25,5 +25,25 @@ class DataCentreApplicationAnalysisTest extends TestCase
         $response->assertOk();
         $response->assertSee('Analysis Card (All phase)');
         $response->assertSee('Filters — Analysis Card (All phase)');
+        $response->assertSee('Combine (Phase 2 + Phase 3) (2025–2027)');
+        $response->assertDontSee('name="date_from"', false);
+        $response->assertDontSee('name="date_to"', false);
+    }
+
+    public function test_phase23_option_is_accepted(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'state_admin',
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.data-centre.index', [
+            'view' => 'analysis',
+            'phase' => 'phase23',
+        ]));
+
+        $response->assertOk();
+        $response->assertSee('Combine (Phase 2 + Phase 3) (2025–2027)', false);
+        $response->assertSee('value="phase23" selected', false);
     }
 }

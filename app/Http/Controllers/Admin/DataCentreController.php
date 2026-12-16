@@ -575,7 +575,12 @@ class DataCentreController extends Controller
             return DataCentreFilter::empty();
         }
 
-        return DataCentreFilter::fromRequest($request);
+        $filter = DataCentreFilter::fromRequest($request);
+        if ($viewMode === 'analysis') {
+            return $filter->withoutDates();
+        }
+
+        return $filter;
     }
 
     /** @return array<string, int|string> */

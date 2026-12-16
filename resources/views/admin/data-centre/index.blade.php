@@ -196,6 +196,7 @@
     $isOnboardedOnly = $dataScope === 'onboarded';
     $analysisPhase = $analysis_phase ?? 'combined';
     $analysisPhaseLabel = $analysis_phase_label ?? \App\Services\DataCentre\ApplicationAnalysisService::phaseLabel($analysisPhase);
+    $analysisPhaseSpansFys = in_array($analysisPhase, ['combined', 'phase23'], true);
     $filterQuery = ($filter ?? \App\Services\DataCentre\DataCentreFilter::empty())->queryParams();
     $dcQuery = [];
     if ($isPhase3View) {
@@ -359,7 +360,6 @@
     @if ($isAnalysisView)
         @php
             $dcFilter = $filter ?? \App\Services\DataCentre\DataCentreFilter::empty();
-            $dcFilterDates = $filter_form_dates ?? ['dateFrom' => null, 'dateTo' => null];
             $analysisFy = $analysis_fy ?? $phase3_fy ?? null;
             $dcFilterResetQuery = array_filter([
                 'view' => 'analysis',
@@ -378,6 +378,7 @@
                     <label for="dc-analysis-phase">Phase</label>
                     <select name="phase" id="dc-analysis-phase">
                         <option value="combined" @selected($analysisPhase === 'combined')>Combined (Phase 1 + 2 + 3)</option>
+                        <option value="phase23" @selected($analysisPhase === 'phase23')>Combine (Phase 2 + Phase 3) (2025–2027)</option>
                         <option value="phase1" @selected($analysisPhase === 'phase1')>Phase 1 (FY 2024–25)</option>
                         <option value="phase2" @selected($analysisPhase === 'phase2')>Phase 2 (FY 2025–26)</option>
                         <option value="phase3" @selected($analysisPhase === 'phase3')>Phase 3 (FY 2026–27)</option>
@@ -399,7 +400,7 @@
                         @foreach (range(1, 4) as $q)
                             <option value="{{ $q }}" @selected((int) ($dcFilter->quarter ?? 0) === $q)>
                                 Q{{ $q }}
-                                @if ($analysisPhase === 'combined')
+                                @if ($analysisPhaseSpansFys)
                                     (each phase FY)
                                 @elseif (!empty($analysisFy))
                                     ({{ $analysisFy->fiscalQuarterLabel($q) }})
@@ -414,7 +415,7 @@
                         <option value="">All months</option>
                         @foreach ($fiscal_month_options ?? [] as $opt)
                             <option value="{{ $opt['value'] }}" @selected((int) ($dcFilter->fiscalMonth ?? 0) === (int) $opt['value'])>
-                                @if ($analysisPhase === 'combined')
+                                @if ($analysisPhaseSpansFys)
                                     Month {{ $opt['value'] }} ({{ explode(' ', $opt['label'])[0] ?? '' }} of each phase FY)
                                 @else
                                     {{ $opt['label'] }}
@@ -422,14 +423,6 @@
                             </option>
                         @endforeach
                     </select>
-                </div>
-                <div class="dc-filters__field">
-                    <label for="dc-date-from">From date</label>
-                    <input type="date" name="date_from" id="dc-date-from" value="{{ $dcFilterDates['dateFrom'] ?? '' }}">
-                </div>
-                <div class="dc-filters__field">
-                    <label for="dc-date-to">To date</label>
-                    <input type="date" name="date_to" id="dc-date-to" value="{{ $dcFilterDates['dateTo'] ?? '' }}">
                 </div>
                 <div class="dc-filters__actions">
                     <button type="submit" class="dc-btn dc-btn--export-all">Apply</button>
@@ -448,7 +441,7 @@
                     @if (! empty($dcFilterBarLabels))
                         · {{ implode(' · ', $dcFilterBarLabels) }}
                     @endif
-                    @if ($analysisPhase === 'combined' && ($dcFilter->quarter || $dcFilter->fiscalMonth))
+                    @if ($analysisPhaseSpansFys && ($dcFilter->quarter || $dcFilter->fiscalMonth))
                         · quarter/month is applied to each phase’s own FY
                     @endif
                     @if ($isOnboardedOnly)
@@ -1630,8 +1623,17 @@
             phaseEl.form.submit();
         });
     }
-    const isCombinedPhase = phaseEl && phaseEl.value === 'combined';
-    if (!quarterEl || !monthEl || !dateFromEl || !dateToEl) return;
+    const spansFiscalYears = phaseEl && (phaseEl.value === 'combined' || phaseEl.value === 'phase23');
+    if (!quarterEl || !monthEl) return;
+    if (!dateFromEl || !dateToEl) {
+        quarterEl.addEventListener('change', function () {
+            if (quarterEl.value) monthEl.value = '';
+        });
+        monthEl.addEventListener('change', function () {
+            if (monthEl.value) quarterEl.value = '';
+        });
+        return;
+    }
 
     const fyQuarterMonths = @json($fy_quarter_periods ?? []);
     const fiscalMonthOptions = @json($fiscal_month_options ?? []);
@@ -1654,7 +1656,7 @@
             if (!quarterEl.value) clearPeriodFields();
             return;
         }
-        if (isCombinedPhase) {
+        if (spansFiscalYears) {
             return;
         }
         const opt = fiscalMonthOptions.find(function (o) { return parseInt(o.value, 10) === fiscalMonth; });
@@ -1675,7 +1677,7 @@
             return;
         }
         const range = fyQuarterMonths[quarter];
-        if (!range || isCombinedPhase) { if (isCombinedPhase) setDateRange('', ''); else clearPeriodFields(); return; }
+        if (!range || spansFiscalYears) { if (spansFiscalYears) setDateRange('', ''); else clearPeriodFields(); return; }
         setDateRange(range.from, range.to);
     }
 
