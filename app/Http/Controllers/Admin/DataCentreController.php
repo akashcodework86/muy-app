@@ -7,6 +7,8 @@ use App\Models\District;
 use App\Models\FiscalYear;
 use App\Services\DataCentre\ApplicationAnalysisService;
 use App\Services\DataCentre\DataCentreFilter;
+use App\Services\DataCentre\FinancialConvergenceCatalog;
+use App\Services\DataCentre\Phase3FinancialConvergenceService;
 use App\Services\DataCentre\ProgramDataCentreService;
 use App\Services\Exports\DistrictFullProgressPackService;
 use App\Services\Exports\HomestayDetailsPackService;
@@ -41,6 +43,40 @@ class DataCentreController extends Controller
         [$viewMode, $dataScope] = $this->resolveParams($request);
         $analysisPhase = $this->resolveAnalysisPhase($request, $viewMode);
         $filter = $this->resolveFilter($request, $viewMode, $dataScope);
+
+        if ($viewMode === 'financial') {
+            $fcPhase = FinancialConvergenceCatalog::normalize((string) $request->query('fc_phase', 'phase1'));
+            $financial = FinancialConvergenceCatalog::page($fcPhase);
+            if ($fcPhase === 'phase3') {
+                $financial['page'] = app(Phase3FinancialConvergenceService::class)->page();
+            }
+
+            return view('admin.data-centre.index', [
+                'view_mode' => 'financial',
+                'data_scope' => 'all',
+                'financial_convergence' => $financial,
+                'filter' => DataCentreFilter::empty(),
+                'meta' => [
+                    'generated_at' => now()->timezone('Asia/Kolkata')->format('d M Y, g:i A \I\S\T'),
+                    'phase1_available' => true,
+                    'phase2_available' => true,
+                    'phase3_fy' => 'FY 2026-27',
+                    'cache_ttl' => 0,
+                    'view_mode' => 'financial',
+                    'data_scope' => 'all',
+                    'filter_active' => false,
+                ],
+                'summary' => [],
+                'yearwise' => [
+                    'generated_at' => '',
+                    'years' => [],
+                    'rows' => [],
+                    'totals' => [],
+                    'note' => '',
+                ],
+            ]);
+        }
+
         $phase3Fy = FiscalYear::phase3Default();
         $analysisFy = $viewMode === 'analysis'
             ? ($this->analysis->fiscalYearForPhase($analysisPhase) ?? $phase3Fy)
@@ -144,7 +180,7 @@ class DataCentreController extends Controller
         $analysisPhase = $this->resolveAnalysisPhase($request, $viewMode);
         $filter = $this->resolveFilter($request, $viewMode, $dataScope);
         $params = $this->routeParams($viewMode, $dataScope, $filter, $analysisPhase);
-        foreach (['yi_fy', 'yi_district_id'] as $key) {
+        foreach (['yi_fy', 'yi_district_id', 'fc_phase'] as $key) {
             $val = $request->input($key, $request->query($key));
             if ($val !== null && $val !== '') {
                 $params[$key] = $val;
@@ -549,6 +585,7 @@ class DataCentreController extends Controller
         $viewMode = match ($view) {
             'rbiphase3' => 'rbiphase3',
             'analysis' => 'analysis',
+            'financial' => 'financial',
             default => 'all',
         };
         $dataScope = $request->query('scope') === 'onboarded' || $request->input('scope') === 'onboarded'
@@ -597,7 +634,10 @@ class DataCentreController extends Controller
             $params['phase'] = $analysisPhase;
             $params = array_merge($params, $filter->queryParams());
         }
-        if ($dataScope === 'onboarded') {
+        if ($viewMode === 'financial') {
+            $params['view'] = 'financial';
+        }
+        if ($dataScope === 'onboarded' && $viewMode !== 'financial') {
             $params['scope'] = 'onboarded';
         }
 

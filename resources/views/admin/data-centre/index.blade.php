@@ -123,7 +123,7 @@
 .dc-flash { display:flex; align-items:center; gap:.5rem; font-size:.82rem; color:#166534; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:.5rem; padding:.5rem 1rem; margin-bottom:1rem; }
 
 /* ── View toggle ───────────────────────────────────────────── */
-.dc-view-toggle { display:inline-flex; border:1px solid #e2e8f0; border-radius:.65rem; overflow:hidden; background:#f8fafc; margin-bottom:1.25rem; }
+.dc-view-toggle { display:inline-flex; flex-wrap:wrap; border:1px solid #e2e8f0; border-radius:.65rem; overflow:hidden; background:#f8fafc; margin-bottom:1.25rem; }
 .dc-view-toggle__btn { display:inline-flex; align-items:center; gap:.35rem; padding:.45rem 1rem; font-size:.78rem; font-weight:700; color:#64748b; text-decoration:none; border-right:1px solid #e2e8f0; transition:background .15s,color .15s; }
 .dc-view-toggle__btn:last-child { border-right:none; }
 .dc-view-toggle__btn:hover { background:#fff; color:#334155; }
@@ -192,6 +192,7 @@
     $dataScope = $data_scope ?? 'all';
     $isPhase3View = $viewMode === 'rbiphase3';
     $isAnalysisView = $viewMode === 'analysis';
+    $isFinancialView = $viewMode === 'financial';
     $isAllPhasesView = $viewMode === 'all';
     $isOnboardedOnly = $dataScope === 'onboarded';
     $analysisPhase = $analysis_phase ?? 'combined';
@@ -259,9 +260,16 @@
            aria-selected="{{ $isAnalysisView ? 'true' : 'false' }}">
             Analysis Card (All phase)
         </a>
+        <a href="{{ route('admin.data-centre.index', ['view' => 'financial', 'fc_phase' => ($financial_convergence['phase'] ?? 'phase1')]) }}"
+           class="dc-view-toggle__btn {{ $isFinancialView ? 'is-active' : '' }}"
+           role="tab"
+           aria-selected="{{ $isFinancialView ? 'true' : 'false' }}">
+            Financial Convergence
+        </a>
     </div>
 
     {{-- ── Data scope toggle ── --}}
+    @unless ($isFinancialView)
     <div class="dc-view-toggle" role="tablist" aria-label="Data centre scope" style="margin-top:-.65rem;">
         <a href="{{ route('admin.data-centre.index', $isAnalysisView ? $analysisToggleQuery : ($isPhase3View ? $phase3ToggleQuery : [])) }}"
            class="dc-view-toggle__btn {{ ! $isOnboardedOnly ? 'is-active' : '' }}"
@@ -276,6 +284,7 @@
             Onboarded only
         </a>
     </div>
+    @endunless
 
     {{-- ── Phase 3 filters (FY 2026-27 only) ── --}}
     @if ($isPhase3View)
@@ -474,11 +483,17 @@
                 @if ($isAnalysisView)
                     <span style="font-size:.85rem;font-weight:600;color:#ea580c;margin-left:.35rem;">· {{ $analysisPhaseLabel }}</span>
                 @endif
-                @if ($isOnboardedOnly)
+                @if ($isFinancialView)
+                    <span style="font-size:.85rem;font-weight:600;color:#9a3412;margin-left:.35rem;">· Financial Convergence</span>
+                @endif
+                @if ($isOnboardedOnly && ! $isFinancialView)
                     <span style="font-size:.85rem;font-weight:600;color:#0f766e;margin-left:.35rem;">· onboarded only</span>
                 @endif
             </div>
             <div class="dc-topbar__meta">
+                @if ($isFinancialView)
+                    Published snapshots — Phase 1, FY 2025–26, and FY 2026–27
+                @else
                 Generated: {{ $meta['generated_at'] }}
                 &nbsp;·&nbsp;
                 <span class="dc-badge {{ $meta['phase1_available'] ? 'dc-badge--ok' : 'dc-badge--err' }}">
@@ -493,9 +508,11 @@
                     <svg viewBox="0 0 20 20" fill="currentColor" width="12" height="12"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"/></svg>
                     Cached for {{ $meta['cache_ttl'] / 60 }} min
                 </span>
+                @endif
             </div>
         </div>
         <div class="dc-topbar__right">
+            @unless ($isFinancialView)
             <form method="POST" action="{{ route('admin.data-centre.refresh') }}" style="display:inline;">
                 @csrf
                 @if ($isPhase3View)
@@ -525,7 +542,8 @@
                     Refresh Data
                 </button>
             </form>
-            @unless ($isAnalysisView)
+            @endunless
+            @unless ($isAnalysisView || $isFinancialView)
             <a href="{{ route('admin.data-centre.export-all', $dcQuery) }}" class="dc-btn dc-btn--export-all">
                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" width="14" height="14"><path d="M10 3v10M6 9l4 4 4-4"/><path d="M3 15h14" stroke-linecap="round"/></svg>
                 Export All (CSV)
@@ -537,9 +555,12 @@
     @php
         $dcExtractTill = now()->timezone(config('app.timezone'))->format('d M Y');
     @endphp
-    <div class="dc-shell" @if ($isAnalysisView) style="grid-template-columns:1fr" @endif>
+    <div class="dc-shell" @if ($isAnalysisView || $isFinancialView) style="grid-template-columns:1fr" @endif>
         <div class="dc-shell__main">
 
+    @if ($isFinancialView)
+        @include('admin.data-centre.partials.financial-convergence')
+    @else
     {{-- ── Application Analysis ── --}}
     @if (($isPhase3View || $isAnalysisView) && ! empty($application_analysis))
         @php
@@ -1365,10 +1386,11 @@
             <li><strong>Gender NA/Blank:</strong> Phase 2 legacy data has many blank gender fields — these appear as NA/Blank, not 0.</li>
         </ul>
     </details>
+    @endif
 
         </div>{{-- /.dc-shell__main --}}
 
-        @unless ($isAnalysisView)
+        @unless ($isAnalysisView || $isFinancialView)
         <aside class="dc-shell__aside" aria-labelledby="dc-extract-title">
             <section class="dc-extract">
                 <h3 class="dc-extract__title" id="dc-extract-title">Quick data extract</h3>
