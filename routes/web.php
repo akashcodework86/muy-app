@@ -21,7 +21,6 @@ use App\Http\Controllers\Admin\LegacyPhase1CfaApplicationController;
 use App\Http\Controllers\Admin\LegacyPhase2CfaApplicationController;
 use App\Http\Controllers\Admin\MediaGalleryController;
 use App\Http\Controllers\Admin\MisAssistantController;
-use App\Http\Controllers\Admin\MigrationRunController;
 use App\Http\Controllers\Admin\MonthlyProgressReportController;
 use App\Http\Controllers\Admin\ReviewPptGeneratorController;
 use App\Http\Controllers\Admin\OfficialDistrictMonthlyTargetsController;
@@ -33,7 +32,6 @@ use App\Http\Controllers\Admin\Phase2OnboardedApplicantController;
 use App\Http\Controllers\Admin\Phase3331ShgMembersPackExportController;
 use App\Http\Controllers\Admin\Phase3ServiceCasesController;
 use App\Http\Controllers\Admin\Phase3ShgCboReapPackExportController;
-use App\Http\Controllers\Admin\ProgrammeStructureWipeController;
 use App\Http\Controllers\Admin\ProductAnalyticsController;
 use App\Http\Controllers\Admin\ReapIncubateeTargetsController;
 use App\Http\Controllers\Admin\ServiceCategoryController;
@@ -135,8 +133,6 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
-Route::get('ops/install-mpr-word-engine', [MonthlyProgressReportController::class, 'installWordEngine']);
-
 Route::get('/', function () {
     return view('welcome');
 });
@@ -184,14 +180,6 @@ Route::post('/homestay-survey/lookup', [HomestaySurveyController::class, 'lookup
 Route::post('/homestay-survey', [HomestaySurveyController::class, 'store'])
     ->middleware('throttle:10,1')
     ->name('homestay-survey.store');
-
-/** DANGER: runs programme:wipe-structure. ?key= must match PROGRAMME_WIPE_SECRET (.env). Optional &app_settings=1. Remove route + ProgrammeStructureWipeController after one-time use. No throttle — key is the gate; avoids 429 during setup retries. */
-Route::get('programme-wipe-run', [ProgrammeStructureWipeController::class, 'execute'])
-    ->name('programme-wipe-run');
-
-/** One-shot: runs migrate --force. ?key= must match MIGRATION_RUN_SECRET (.env). Remove after use. */
-Route::get('migration-run', [MigrationRunController::class, 'execute'])
-    ->name('migration-run');
 
 Route::middleware('guest')->group(function () {
     Route::get('login', [LoginController::class, 'create'])->name('login');
@@ -1239,7 +1227,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('deliverables/records', [DeliverablesReportController::class, 'records'])->name('deliverables.records');
         Route::get('deliverables/export', [DeliverablesReportController::class, 'export'])->name('deliverables.export');
         Route::get('deliverables/export/word', [DeliverablesReportController::class, 'exportWord'])->name('deliverables.export.word');
-        Route::get('mpr-generator/install-word-engine', [MonthlyProgressReportController::class, 'installWordEngine'])->name('mpr.install-word-engine');
+        Route::post('mpr-generator/install-word-engine', [MonthlyProgressReportController::class, 'installWordEngine'])
+            ->middleware('throttle:2,1')
+            ->name('mpr.install-word-engine');
         Route::patch('deliverables/row-metadata', [DeliverablesReportController::class, 'updateRowMetadata'])->name('deliverables.row-metadata.update');
         Route::get('targets/state-monthly', fn () => redirect()->route('admin.targets.official-state-monthly'))->name('targets.state-monthly');
         Route::post('targets/state-monthly', fn () => redirect()->route('admin.targets.official-state-monthly'))->name('targets.state-monthly.update');

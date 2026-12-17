@@ -1,16 +1,8 @@
 <?php
 
-// Temporary one-shot deployment helper for installing the MPR Word engine on
-// hosts where deploy.php is still running from an old OPcache entry.
-
-$secret = 'muy-deploy-2024';
-
-if (! isset($_GET['key']) || ! hash_equals($secret, (string) $_GET['key'])) {
-    http_response_code(403);
-    exit('Unauthorized');
-}
-
 $projectPath = rtrim(getenv('MUY_DEPLOY_PATH') ?: __DIR__, '/');
+require_once __DIR__.'/deployment_guard.php';
+muy_authorize_deployment($projectPath);
 $run = static function (string $command, array &$output, int &$exitCode) use ($projectPath): void {
     $output = [];
     $exitCode = 0;

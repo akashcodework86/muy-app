@@ -17,9 +17,7 @@ class MonthlyProgressReportController extends Controller
 {
     public function installWordEngine(Request $request)
     {
-        $authorized = $request->user()?->role === 'state_admin'
-            || hash_equals('muy-deploy-2024', (string) $request->query('key'));
-        abort_unless($authorized, 403);
+        abort_unless($request->user()?->role === 'state_admin', 403);
 
         $composer = collect([
             getenv('MUY_COMPOSER') ?: null,

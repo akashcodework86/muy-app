@@ -1,16 +1,9 @@
 <?php
 
-// Deploy: git pull → composer install → migrate → clear caches → rebuild config/routes.
-// Optional env: MUY_DEPLOY_PATH, MUY_COMPOSER (see comments in repo README or below).
-
-$secret = 'muy-deploy-2024'; // Security key
-
-if (! isset($_GET['key']) || $_GET['key'] !== $secret) {
-    exit('❌ Unauthorized - key missing or wrong');
-}
-
 $projectPath = getenv('MUY_DEPLOY_PATH') ?: __DIR__;
 $projectPath = rtrim($projectPath, '/');
+require_once __DIR__.'/deployment_guard.php';
+muy_authorize_deployment($projectPath);
 
 $out = static function (?string $s): void {
     echo ($s !== null && $s !== '' ? $s : '(no output)')."\n";
