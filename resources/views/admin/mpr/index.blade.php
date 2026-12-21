@@ -78,10 +78,7 @@
                         Native .docx formatting needs PHPWord on the server. Until then, download uses a compatible Word file (.doc).
                         @if($installWordEngineUrl)
                             Optional upgrade:
-                            <form method="POST" action="{{ $installWordEngineUrl }}" style="display:inline">
-                                @csrf
-                                <button type="submit" style="border:0;background:none;padding:0;color:#92400e;font-weight:800;text-decoration:underline;cursor:pointer">Run one-time install</button>
-                            </form>
+                            <a href="{{ $installWordEngineUrl }}" target="_blank" rel="noopener" style="color:#92400e;font-weight:800">Run one-time install</a>
                             (new tab), then refresh this page.
                         @endif
                     </span>
