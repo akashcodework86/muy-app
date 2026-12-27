@@ -96,6 +96,8 @@ class ProgramDeliverablesReportService
     private ?ProgramDeliverablesFilter $filter = null;
 
     private string $viewerRole = 'guest';
+    private bool $chatMuyReadOnly = false;
+    private ?string $chatMuyOnlySerial = null;
 
     /**
      * @return array{
@@ -117,11 +119,19 @@ class ProgramDeliverablesReportService
      *     show_cumulative_columns: bool
      * }
      */
-    public function build(ProgramDeliverablesFilter $filter, ProgramDeliverablesScope $scope, bool $attachCompanionColumns = true): array
+    public function build(ProgramDeliverablesFilter $filter, ProgramDeliverablesScope $scope, bool $attachCompanionColumns = true, bool $readOnly = false, ?string $onlySerial = null): array
     {
+        $this->chatMuyReadOnly = $readOnly;
+        $this->chatMuyOnlySerial = $onlySerial;
+        if ($readOnly && ($attachCompanionColumns || $scope->role !== 'state_admin' || $filter->fiscalYearId === null || $onlySerial === null)) {
+            throw new \InvalidArgumentException('Read-only indicator requires explicit fiscal year and state-admin scope.');
+        }
         $fiscalYears = FiscalYear::forUiDropdown();
         [$resolvedFyId] = FiscalYear::resolveIdForUi($filter->fiscalYearId);
         $fiscalYear = $fiscalYears->firstWhere('id', $resolvedFyId);
+        if ($readOnly && (!$fiscalYear || (int) $fiscalYear->id !== $filter->fiscalYearId)) {
+            throw new \InvalidArgumentException('Requested fiscal year unavailable; no fallback allowed.');
+        }
 
         $this->filter = $filter;
         $this->viewerRole = $scope->role;
@@ -403,8 +413,12 @@ class ProgramDeliverablesReportService
             ->get(['id', 'code'])
             ->keyBy('id');
 
-        $this->stateMonthlyIndicators->ensureDeliverables();
-        $stateMonthlyCodes = array_flip($this->stateMonthlyIndicators->allowedDeliverableCodes());
+        if (!$this->chatMuyReadOnly) {
+            $this->stateMonthlyIndicators->ensureDeliverables();
+        }
+        $stateMonthlyCodes = array_flip($this->chatMuyReadOnly
+            ? $this->stateMonthlyIndicators->allowedDeliverableCodesReadOnly()
+            : $this->stateMonthlyIndicators->allowedDeliverableCodes());
 
         $stateMonthlyDeliverables = $stateMonthlyCodes === []
             ? collect()
@@ -741,10 +755,14 @@ class ProgramDeliverablesReportService
         $children = $node['children'] ?? [];
         $rowType = (string) ($node['row_type'] ?? 'leaf');
         $serial = implode('.', $serialParts);
+        if ($this->chatMuyOnlySerial !== null && $serial !== $this->chatMuyOnlySerial
+            && !str_starts_with($this->chatMuyOnlySerial, $serial.'.')) {
+            return;
+        }
 
         if ($rowType === 'pillar' || $rowType === 'subcategory') {
             $rows[] = $this->formatHeadingRow($node, $serial);
-        } elseif (isset($node['source'])) {
+        } elseif (isset($node['source']) && ($this->chatMuyOnlySerial === null || $this->chatMuyOnlySerial === $serial)) {
             $metrics = $this->resolveNodeMetrics($node, $serial);
             $rows[] = $this->formatRow($node, $serial, $metrics);
         }

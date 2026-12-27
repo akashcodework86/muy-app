@@ -38,7 +38,7 @@ final class OpenAIPlanner
             'store'=>false,
             'max_output_tokens'=>650,
             'input'=>[
-                ['role'=>'developer','content'=>$instructions."\nReturn all schema fields. For greeting/unsupported set report fields to null; for clarify preserve known metric,district,period only, set all other report fields null; for report set kind to null."],
+                ['role'=>'developer','content'=>$instructions."\nReturn all schema fields. For greeting/unsupported set report fields to null; for clarify preserve known metric,district,period,group,status,service,mode,indicator; unknown fields must be null; for report set kind to null."],
                 ['role'=>'user','content'=>json_encode(['question'=>$question,'previous_plan'=>$previous],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)]
             ],
             'text'=>['format'=>['type'=>'json_schema','name'=>'muypilot_plan','strict'=>true,'schema'=>self::schema()]]
@@ -59,8 +59,9 @@ final class OpenAIPlanner
         if(!is_array($p)||array_is_list($p))throw new RuntimeException('Invalid plan object.');
         // Strict schema requires all keys; remove only schema-defined irrelevant nulls.
         if(($p['action']??null)==='reply'){
-            foreach(['metric','district','period','group','status','service','mode'] as $field){
-                                if(($p['kind']??null)==='clarify'&&in_array($field,['metric','district','period'],true))continue;
+            foreach(['metric','district','period','group','status','service','mode','indicator'] as $field){
+                                if(($p['kind']??null)==='clarify')continue;
+                if($field==='indicator'&&!array_key_exists($field,$p))continue;
                 if(!array_key_exists($field,$p)||$p[$field]!==null)throw new RuntimeException('Unexpected report field in reply.');
                 unset($p[$field]);
             }
@@ -77,13 +78,14 @@ final class OpenAIPlanner
         $props=[
             'action'=>['type'=>'string','enum'=>['reply','report']],
             'kind'=>$nullable(['greeting','clarify','unsupported']),
-            'metric'=>$nullable(['cfa','onboarding','service','market_linkage','staff']),
+            'metric'=>$nullable(['cfa','onboarding','service','market_linkage','staff','indicator']),
             'district'=>$nullable(['almora','bageshwar','chamoli','champawat','dehradun','haridwar','nainital','pauri','pithoragarh','rudraprayag','tehri','udham singh nagar','uttarkashi']),
             'period'=>['type'=>['string','null']],
-            'group'=>$nullable(['district','date','stage','service','status','mode']),
+            'group'=>$nullable(['district','date','stage','service','status','mode','year']),
             'status'=>$nullable(['pending approval','sent back','rejected','approved','draft']),
             'service'=>$nullable(['fssai','udyam','utdb','gst','artisan','trademark','gi seller','mentorship']),
             'mode'=>$nullable(['online','offline']),
+            'indicator'=>$nullable(array_keys(IndicatorCatalog::all())),
             'language'=>['type'=>'string','enum'=>['hi','en']]
         ];
         return ['type'=>'object','properties'=>$props,'required'=>array_keys($props),'additionalProperties'=>false];

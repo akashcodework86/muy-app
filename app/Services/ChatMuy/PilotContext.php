@@ -17,10 +17,16 @@ final class PilotContext
         if(!is_array($x)||!is_array($x['plan']??null)||!is_int($x['time']??null)||time()-$x['time']>7200)return null;
         try{return ReportPlan::validate($x['plan']);}catch(\Throwable){return null;}
     }
-    public static function remember(array $all,string $chat,?array $plan):array
+    public static function pending(array $all,string $chat):?string
+    {
+        if(self::previous($all,$chat)===null)return null;
+        $term=$all[$chat]['pending']??null;
+        return is_string($term)&&PublicQuestion::allowed($term)?$term:null;
+    }
+    public static function remember(array $all,string $chat,?array $plan,?string $pending=null):array
     {
         if(!self::chatId($chat))throw new \InvalidArgumentException('Invalid chat ID');
-        if($plan!==null)$all[$chat]=['plan'=>ReportPlan::validate($plan),'time'=>time()];
+        if($plan!==null)$all[$chat]=['plan'=>ReportPlan::validate($plan),'time'=>time(),'pending'=>$pending!==null&&PublicQuestion::allowed($pending)?$pending:null];
         return array_slice($all,-8,null,true);
     }
 }

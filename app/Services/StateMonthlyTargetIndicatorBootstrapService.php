@@ -35,6 +35,34 @@ class StateMonthlyTargetIndicatorBootstrapService
         ))));
     }
 
+    /** Resolve existing definitions without creating or updating any records. */
+    public function allowedDeliverableCodesReadOnly(): array
+    {
+        $out = [];
+        foreach ($this->indicatorDefinitions() as $row) {
+            $serviceCode = strtolower(trim((string) ($row['service_code'] ?? '')));
+            if ($serviceCode === '') {
+                $out[] = strtolower(trim((string) ($row['code'] ?? '')));
+                continue;
+            }
+            $service = Service::query()->with('category')->where('code', $serviceCode)->first();
+            if (!$service) {
+                $out[] = strtolower($this->serviceDeliverables->deliverableCodeForServiceCode($serviceCode));
+                continue;
+            }
+            $category = $service->category;
+            $expected = $category && $category->target_mode === \App\Models\ServiceCategory::TARGET_MODE_CATEGORY
+                ? $this->serviceDeliverables->deliverableCodeForCategorySlug((string) $category->slug)
+                : $this->serviceDeliverables->deliverableCodeForServiceCode((string) $service->code);
+            $existing = Deliverable::query()->where('id', $service->deliverable_id)->value('code');
+            if (strtolower(trim((string) $existing)) !== strtolower(trim($expected))) {
+                throw new \RuntimeException('MIS service mapping is not ready; no write performed.');
+            }
+            $out[] = strtolower(trim($expected));
+        }
+        return array_values(array_unique(array_filter($out)));
+    }
+
     public function ensureDeliverables(): void
     {
         foreach ($this->indicatorDefinitions() as $row) {
