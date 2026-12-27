@@ -1128,6 +1128,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('mis-assistant/ask', [MisAssistantController::class, 'ask'])
             ->middleware('throttle:30,1')
             ->name('mis-assistant.ask');
+        Route::post('chatmuy/ask', [\App\Http\Controllers\Admin\ChatMuyController::class, 'ask'])
+            ->middleware('throttle:10,1')
+            ->name('chatmuy.ask');
         Route::get('product-analytics', [ProductAnalyticsController::class, 'index'])->name('product-analytics.index');
         Route::get('case-study-shortlists', [CaseStudyShortlistController::class, 'index'])->name('case-study-shortlists.index');
         Route::get('case-study-shortlists/{caseStudyShortlist}/profile', [CaseStudyShortlistController::class, 'show'])->name('case-study-shortlists.show');
