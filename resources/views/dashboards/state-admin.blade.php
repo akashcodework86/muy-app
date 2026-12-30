@@ -1419,8 +1419,8 @@
                     <span class="cg-hero-icon cg-hero-icon--pink" aria-hidden="true">
                         <i class="fa-solid fa-chart-pie"></i>
                     </span>
-                    <span class="cg-hero-card__label">Sector Mix</span>
-                    <button class="cg-hero-card__arrow" onclick="document.querySelector('[data-sad-tab=overview]')?.click();" title="View sector mix">
+                    <span class="cg-hero-card__label">Sectors</span>
+                    <button class="cg-hero-card__arrow" onclick="document.querySelector('[data-sad-tab=overview]')?.click();" title="View sectors">
                         <i class="fa-solid fa-arrow-up-right-from-square"></i>
                     </button>
                 </div>
