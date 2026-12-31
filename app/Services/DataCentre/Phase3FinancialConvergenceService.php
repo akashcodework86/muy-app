@@ -2,6 +2,10 @@
 
 namespace App\Services\DataCentre;
 
+use App\Models\FiscalYear;
+use App\Models\ServiceCase;
+use App\Support\MarketLinkageUnifiedListingSupport;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -24,15 +28,16 @@ final class Phase3FinancialConvergenceService
 
     /**
      * Market rate falls back to the published CSC rate when the service has no stored price.
-     * Homestay Registration is UTDB registration. e-market space is online/offline market linkage.
+     * Homestay Registration is UTDB registration. e-market space is unique approved
+     * online-linked incubatees, at Rs 5,000 each.
      *
-     * @var list<array{service: string, codes: list<string>, fallback_rate: int}>
+     * @var list<array{service: string, codes: list<string>, fallback_rate: int, online_incubatees?: bool}>
      */
     private const COST_SERVICES = [
         ['service' => 'Udyam Registration', 'codes' => ['udyam_registration'], 'fallback_rate' => 400],
         ['service' => 'FSSAI', 'codes' => ['f_s_s_a_i_registration_renewal', 'fssai'], 'fallback_rate' => 1000],
         ['service' => 'GST Registration', 'codes' => ['g_s_t', 'gst'], 'fallback_rate' => 2500],
-        ['service' => 'e-market space', 'codes' => ['incubatees_linked_to_online_offline_market', 'market_link'], 'fallback_rate' => 5000],
+        ['service' => 'e-market space', 'codes' => ['incubatees_linked_to_online_offline_market', 'market_link'], 'fallback_rate' => 5000, 'online_incubatees' => true],
         ['service' => 'Artisan Card', 'codes' => ['artisan_card'], 'fallback_rate' => 250],
         ['service' => 'Homestay Registration', 'codes' => ['u_t_d_b_registration'], 'fallback_rate' => 1000],
         ['service' => 'GI Seller Registration', 'codes' => ['g_i_seller_registration'], 'fallback_rate' => 250],
@@ -46,7 +51,15 @@ final class Phase3FinancialConvergenceService
     public function page(): array
     {
         $stats = $this->statsByCode();
+        $approvedCounts = $this->approvedCostCountsByCode();
         $rates = $this->marketRatesByCode();
+        [$fyStart, $fyEnd] = $this->fyWindow();
+        $onlineIncubatees = MarketLinkageUnifiedListingSupport::approvedIncubateeModeCounts(
+            null,
+            true,
+            $fyStart,
+            $fyEnd,
+        )['online_incubatees'];
 
         $schemes = [];
         $appliedCount = 0;
@@ -67,16 +80,21 @@ final class Phase3FinancialConvergenceService
         $assistedTotal = 0;
         $savedTotal = 0;
         foreach (self::COST_SERVICES as $service) {
-            $folded = $this->fold($service['codes'], $stats, false);
-            $rate = $this->rateFor($service['codes'], $rates, $service['fallback_rate']);
-            $saved = $folded['applied_count'] * $rate;
+            $online = (bool) ($service['online_incubatees'] ?? false);
+            $assisted = $online
+                ? $onlineIncubatees
+                : $this->sumCounts($service['codes'], $approvedCounts);
+            $rate = $online
+                ? (int) MarketLinkageUnifiedListingSupport::ESTIMATED_SAVING_PER_ONLINE_INCUBATEE
+                : $this->rateFor($service['codes'], $rates, $service['fallback_rate']);
+            $saved = $assisted * $rate;
             $costRows[] = [
                 'service' => $service['service'],
                 'market_rate' => $rate,
-                'assisted' => $folded['applied_count'],
+                'assisted' => $assisted,
                 'saved' => $saved,
             ];
-            $assistedTotal += $folded['applied_count'];
+            $assistedTotal += $assisted;
             $savedTotal += $saved;
         }
 
@@ -86,7 +104,7 @@ final class Phase3FinancialConvergenceService
             'published' => true,
             'title' => 'Our Impact in FY 2026–27',
             'period' => 'FY 2026–27',
-            'source' => 'Live Phase 3 cases recorded from 1 Apr 2026. Applied is every case except draft, rejected, and cancelled. Sanctioned is a case with a sanctioned amount. REAP applied amount uses the 1 Lakh or 3 Lakh slab when no rupee amount is stored. Cost-saving market rate is the service’s stored average price, or the published CSC rate when that price is blank. Homestay Registration counts UTDB registration. e-market space counts online/offline market linkage.',
+            'source' => 'Live Phase 3 cases recorded from 1 Apr 2026. Applied is every case except draft, rejected, and cancelled. Sanctioned is a case with a sanctioned amount. REAP applied amount uses the 1 Lakh or 3 Lakh slab when no rupee amount is stored. Cost-saving counts approved cases. Market rate is the service’s stored average price, or the published CSC rate when that price is blank. Homestay Registration counts UTDB registration. e-market space counts unique approved online-linked incubatees at Rs 5,000 each.',
             'schemes' => $schemes,
             'schemes_total' => [
                 'applied_count' => $appliedCount,
@@ -96,7 +114,7 @@ final class Phase3FinancialConvergenceService
             ],
             'cost_saving' => [
                 'headline' => null,
-                'source' => 'Assisted by PMC is the same Phase 3 case count. Total cost saved is assisted × market rate.',
+                'source' => 'Assisted by PMC is the approved Phase 3 case count. e-market space is unique approved online-linked incubatees. Total cost saved is assisted × market rate.',
                 'assisted_total' => $assistedTotal,
                 'saved_total' => $savedTotal,
                 'rows' => $costRows,
@@ -144,20 +162,21 @@ final class Phase3FinancialConvergenceService
             return [];
         }
 
-        $codes = $this->allCodes();
+        $codes = $this->schemeCodes();
         $applied = $this->amountSql('applied_amount');
         $sanctioned = $this->amountSql('sanctioned_amount');
         $reapApplied = $this->reapAppliedSql($applied);
         $date = Schema::hasColumn('service_cases', 'submitted_at')
             ? 'COALESCE(sc.submitted_at, sc.created_at)'
             : 'sc.created_at';
+        [$fyStart, $fyEnd] = $this->fyWindow();
 
         $rows = DB::table('service_cases as sc')
             ->join('services as s', 's.id', '=', 'sc.service_id')
             ->whereIn('s.code', $codes)
             ->whereNotIn('sc.status', ['draft', 'rejected', 'cancelled'])
-            ->whereRaw($date.' >= ?', ['2026-04-01 00:00:00'])
-            ->whereRaw($date.' < ?', ['2027-04-01 00:00:00'])
+            ->whereRaw($date.' >= ?', [$fyStart->toDateTimeString()])
+            ->whereRaw($date.' <= ?', [$fyEnd->toDateTimeString()])
             ->groupBy('s.code')
             ->selectRaw('s.code as code')
             ->selectRaw('COUNT(*) as applied_count')
@@ -179,6 +198,84 @@ final class Phase3FinancialConvergenceService
         }
 
         return $out;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function approvedCostCountsByCode(): array
+    {
+        if (! Schema::hasTable('service_cases') || ! Schema::hasTable('services')) {
+            return [];
+        }
+
+        [$fyStart, $fyEnd] = $this->fyWindow();
+        $date = $this->approvedDateSql();
+
+        $rows = DB::table('service_cases as sc')
+            ->join('services as s', 's.id', '=', 'sc.service_id')
+            ->whereIn('s.code', $this->costCodes())
+            ->where('sc.status', ServiceCase::STATUS_APPROVED)
+            ->whereRaw($date.' >= ?', [$fyStart->toDateTimeString()])
+            ->whereRaw($date.' <= ?', [$fyEnd->toDateTimeString()])
+            ->groupBy('s.code')
+            ->selectRaw('s.code as code')
+            ->selectRaw('COUNT(*) as approved_count')
+            ->get();
+
+        $out = [];
+        foreach ($rows as $row) {
+            $out[(string) $row->code] = (int) $row->approved_count;
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  list<string>  $codes
+     * @param  array<string, int>  $counts
+     */
+    private function sumCounts(array $codes, array $counts): int
+    {
+        $total = 0;
+        foreach ($codes as $code) {
+            $total += $counts[$code] ?? 0;
+        }
+
+        return $total;
+    }
+
+    /**
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    private function fyWindow(): array
+    {
+        $fy = Schema::hasTable('fiscal_years')
+            ? FiscalYear::query()->where('code', '2026-27')->first()
+            : null;
+        $start = $fy?->starts_on
+            ? Carbon::parse($fy->starts_on)->startOfDay()
+            : Carbon::parse('2026-04-01')->startOfDay();
+        $end = $fy?->ends_on
+            ? Carbon::parse($fy->ends_on)->endOfDay()
+            : Carbon::parse('2027-03-31')->endOfDay();
+
+        return [$start, $end];
+    }
+
+    private function approvedDateSql(): string
+    {
+        if (Schema::hasColumn('service_cases', 'approved_at') && Schema::hasColumn('service_cases', 'completed_at')) {
+            return 'COALESCE(sc.approved_at, sc.completed_at, sc.created_at)';
+        }
+        if (Schema::hasColumn('service_cases', 'approved_at')) {
+            return 'COALESCE(sc.approved_at, sc.created_at)';
+        }
+        if (Schema::hasColumn('service_cases', 'completed_at')) {
+            return 'COALESCE(sc.completed_at, sc.created_at)';
+        }
+
+        return 'sc.created_at';
     }
 
     /**
@@ -221,13 +318,12 @@ final class Phase3FinancialConvergenceService
     /**
      * @return list<string>
      */
-    private function allCodes(): array
+    private function schemeCodes(): array
     {
         $codes = [];
         foreach (self::SCHEMES as $scheme) {
             array_push($codes, ...$scheme['codes']);
         }
-        array_push($codes, ...$this->costCodes());
 
         return array_values(array_unique($codes));
     }
