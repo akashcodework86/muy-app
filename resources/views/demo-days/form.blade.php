@@ -109,24 +109,7 @@
 
                 <div class="ddy-section">Participating incubatees</div>
                 <div class="ddy-field ddy-field--full">
-                    @if ($isEdit)
-                        @php $editCounts = $row->participantCounts(); @endphp
-                        <div style="display:flex; flex-direction:column; gap:0.45rem;">
-                            @foreach ($row->participatingIncubatees() as $index => $inc)
-                                <input type="text" class="ddy-readonly" readonly
-                                    value="{{ $inc['name'] ?? '' }}@if(!empty($inc['application_no'])) · {{ $inc['application_no'] }}@endif">
-                                <input type="hidden" name="participating_incubatees[{{ $index }}][key]" value="{{ $inc['key'] ?? '' }}">
-                                <input type="hidden" name="participating_incubatees[{{ $index }}][cfa_submission_id]" value="{{ (int) ($inc['cfa_submission_id'] ?? 0) }}">
-                                <input type="hidden" name="participating_incubatees[{{ $index }}][legacy_application_id]" value="{{ (int) ($inc['legacy_application_id'] ?? 0) }}">
-                                <input type="hidden" name="participating_incubatees[{{ $index }}][legacy_phase1_application_id]" value="{{ (int) ($inc['legacy_phase1_application_id'] ?? 0) }}">
-                                <input type="hidden" name="participating_incubatees[{{ $index }}][name]" value="{{ $inc['name'] ?? '' }}">
-                                <input type="hidden" name="participating_incubatees[{{ $index }}][application_no]" value="{{ $inc['application_no'] ?? '' }}">
-                            @endforeach
-                        </div>
-                        <p class="ddy-hint">Incubatee list is locked on edit. Participants: {{ $editCounts['total'] }} selected.</p>
-                    @else
-                        @include('demo-days.partials.incubatee-picker', ['searchRoute' => $searchRoute])
-                    @endif
+                    @include('demo-days.partials.incubatee-picker', ['searchRoute' => $searchRoute])
                 </div>
 
                 <div class="ddy-field ddy-field--full">
@@ -170,9 +153,7 @@
     syncType();
 })();
 </script>
-@if (!$isEdit)
-    @include('demo-days.partials.incubatee-picker-script', ['searchRoute' => $searchRoute])
-@endif
+@include('demo-days.partials.incubatee-picker-script', ['searchRoute' => $searchRoute])
 @include('staff.technical-trainings.partials.attendance-media-preview', [
     'mediaItems' => [],
     'showEmptyMessage' => false,

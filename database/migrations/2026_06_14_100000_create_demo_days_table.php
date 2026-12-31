@@ -22,7 +22,7 @@ return new class extends Migration
             $table->unsignedBigInteger('cfa_submission_id')->nullable();
             $table->unsignedBigInteger('legacy_application_id')->nullable();
             $table->unsignedBigInteger('district_id')->nullable();
-            $table->string('incubatee_name', 255);
+            $table->text('incubatee_name');
             $table->string('application_no', 64)->nullable();
             $table->string('outcome', 32)->nullable();
             $table->text('summary')->nullable();

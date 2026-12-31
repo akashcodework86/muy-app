@@ -158,6 +158,130 @@ class DemoDayStoreTest extends TestCase
         $this->assertSame(0, DemoDay::query()->count());
     }
 
+    public function test_store_keeps_fourteen_incubatees_when_combined_names_exceed_255_characters(): void
+    {
+        Storage::fake();
+
+        $anjali = $this->anjali();
+        $entries = [];
+        $expectedNames = [];
+        for ($i = 1; $i <= 14; $i++) {
+            $name = 'Long Incubatee Name '.$i.' Producer Company';
+            [, $cfaId] = $this->createCfaIncubatee($name, '40804'.str_pad((string) $i, 3, '0', STR_PAD_LEFT));
+            $expectedNames[] = $name;
+            $entries[] = [
+                'key' => 'cfa:'.$cfaId,
+                'cfa_submission_id' => $cfaId,
+                'legacy_application_id' => 0,
+                'legacy_phase1_application_id' => 0,
+                'name' => $name,
+            ];
+        }
+
+        $this->assertGreaterThan(255, strlen(implode('; ', $expectedNames)));
+
+        $this->actingAs($anjali)
+            ->post(route('spoc.demo-days.store'), [
+                'event_date' => now()->toDateString(),
+                'event_name' => 'Fourteen incubatee demo day',
+                'event_type' => 'workshop',
+                'participating_incubatees' => $entries,
+                'event_photos' => [UploadedFile::fake()->image('proof.jpg')],
+            ])
+            ->assertRedirect(route('spoc.demo-days.dashboard'))
+            ->assertSessionHas('status');
+
+        $row = DemoDay::query()->first();
+        $this->assertNotNull($row);
+        $this->assertCount(14, $row->participatingIncubatees());
+        $this->assertSame(14, $row->participantCounts()['total']);
+        $this->assertSame(implode('; ', $expectedNames), $row->incubateeNamesSummary());
+    }
+
+    public function test_edit_page_allows_adding_and_removing_incubatees(): void
+    {
+        Storage::fake();
+
+        [$district, $firstId, $secondId] = $this->createTwoCfaIncubatees();
+        [, $thirdId] = $this->createCfaIncubatee('Third Incubatee', '40803995');
+        $anjali = $this->anjali();
+
+        $row = DemoDay::query()->create([
+            'event_date' => now()->toDateString(),
+            'event_name' => 'Editable incubatee demo day',
+            'event_type' => 'workshop',
+            'male_participants' => 2,
+            'female_participants' => 0,
+            'district_id' => $district->id,
+            'cfa_submission_id' => $firstId,
+            'incubatee_name' => 'First Incubatee; Second Incubatee',
+            'participating_incubatees_json' => [
+                [
+                    'key' => 'cfa:'.$firstId,
+                    'cfa_submission_id' => $firstId,
+                    'legacy_application_id' => null,
+                    'name' => 'First Incubatee',
+                    'application_no' => '40803991',
+                    'district_id' => $district->id,
+                ],
+                [
+                    'key' => 'cfa:'.$secondId,
+                    'cfa_submission_id' => $secondId,
+                    'legacy_application_id' => null,
+                    'name' => 'Second Incubatee',
+                    'application_no' => '40803992',
+                    'district_id' => $district->id,
+                ],
+            ],
+            'entered_by_user_id' => $anjali->id,
+            'entered_by_name' => $anjali->name,
+            'event_photos_json' => [[
+                'path' => 'demo-days/proof.jpg',
+                'disk' => 'local',
+                'original_name' => 'proof.jpg',
+                'mime' => 'image/jpeg',
+                'type' => 'image',
+            ]],
+        ]);
+
+        $this->actingAs($anjali)
+            ->get(route('spoc.demo-days.edit', $row))
+            ->assertOk()
+            ->assertSee('id="ddyIncubateeSearch"', false)
+            ->assertSee('First Incubatee', false)
+            ->assertDontSee('Incubatee list is locked on edit', false);
+
+        $this->actingAs($anjali)
+            ->put(route('spoc.demo-days.update', $row), [
+                'event_date' => now()->toDateString(),
+                'event_name' => 'Editable incubatee demo day',
+                'event_type' => 'workshop',
+                'participating_incubatees' => [
+                    [
+                        'key' => 'cfa:'.$firstId,
+                        'cfa_submission_id' => $firstId,
+                        'legacy_application_id' => 0,
+                        'legacy_phase1_application_id' => 0,
+                        'name' => 'First Incubatee',
+                    ],
+                    [
+                        'key' => 'cfa:'.$thirdId,
+                        'cfa_submission_id' => $thirdId,
+                        'legacy_application_id' => 0,
+                        'legacy_phase1_application_id' => 0,
+                        'name' => 'Third Incubatee',
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('spoc.demo-days.dashboard'))
+            ->assertSessionHas('status');
+
+        $row->refresh();
+        $this->assertCount(2, $row->participatingIncubatees());
+        $this->assertSame('First Incubatee; Third Incubatee', $row->incubateeNamesSummary());
+        $this->assertSame(2, $row->participantCounts()['total']);
+    }
+
     public function test_dashboard_shows_edit_and_delete_on_each_entry(): void
     {
         $anjali = $this->anjali();

@@ -1,6 +1,10 @@
 @php
-    $oldParticipating = collect(old('participating_incubatees', []))
-        ->filter(fn ($row) => is_array($row))
+    $oldParticipating = old('participating_incubatees');
+    if (! is_array($oldParticipating) || $oldParticipating === []) {
+        $oldParticipating = ! empty($row) ? $row->participatingIncubatees() : [];
+    }
+    $oldParticipating = collect($oldParticipating)
+        ->filter(fn ($item) => is_array($item))
         ->values()
         ->all();
 @endphp
