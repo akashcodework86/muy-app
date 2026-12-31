@@ -24,6 +24,14 @@
     .ddy-table thead tr { background:#f8fafc; }
     .ddy-table .ddy-serial { width:2.5rem; color:#64748b; font-weight:700; }
     .ddy-link { color:#7c3aed; font-weight:700; text-decoration:none; }
+    .ddy-row-actions { display:flex; flex-wrap:wrap; gap:0.35rem; align-items:center; min-width:11rem; }
+    .ddy-row-btn {
+        display:inline-flex; align-items:center; justify-content:center;
+        border-radius:8px; padding:0.32rem 0.62rem; font-size:0.76rem; font-weight:700;
+        text-decoration:none; cursor:pointer; line-height:1.2;
+    }
+    .ddy-row-btn--edit { background:#7c3aed; color:#fff; border:1px solid #7c3aed; }
+    .ddy-row-btn--delete { background:#fff; color:#b91c1c; border:1px solid #fca5a5; }
     .ddy-photo-thumbs { display:flex; flex-wrap:wrap; gap:0.35rem; align-items:center; max-width:11rem; }
     .ddy-photo-thumb {
         width:42px; height:42px; border-radius:8px; object-fit:cover;
@@ -98,7 +106,7 @@
                         <th>Incubatee</th>
                         <th>District</th>
                         <th>By</th>
-                        <th></th>
+                        <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -143,7 +151,26 @@
                         </td>
                         <td>{{ $row->district?->name ?? '—' }}</td>
                         <td>{{ $row->entered_by_name }}</td>
-                        <td><a class="ddy-link" href="{{ route($showRoute, $row) }}">View</a></td>
+                        <td>
+                            @php
+                                $canEditRow = ! empty($editRoute)
+                                    && \App\Support\FundingSchematicConvergenceAccess::canEdit(auth()->user(), (int) $row->entered_by_user_id);
+                                $canDeleteRow = \App\Support\FundingSchematicConvergenceAccess::canDelete(auth()->user(), (int) $row->entered_by_user_id);
+                            @endphp
+                            <div class="ddy-row-actions">
+                                <a class="ddy-link" href="{{ route($showRoute, $row) }}">View</a>
+                                @if ($canEditRow)
+                                    <a class="ddy-row-btn ddy-row-btn--edit" href="{{ route($editRoute, $row) }}">Edit</a>
+                                @endif
+                                @if ($canDeleteRow)
+                                    <form method="post" action="{{ route($destroyRoute, $row) }}" onsubmit="return confirm('Delete this demo day entry?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="ddy-row-btn ddy-row-btn--delete">Delete</button>
+                                    </form>
+                                @endif
+                            </div>
+                        </td>
                     </tr>
                 @empty
                     <tr><td colspan="10" style="color:#64748b;">No demo day entries yet.</td></tr>

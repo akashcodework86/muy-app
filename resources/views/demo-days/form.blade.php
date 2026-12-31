@@ -118,6 +118,7 @@
                                 <input type="hidden" name="participating_incubatees[{{ $index }}][key]" value="{{ $inc['key'] ?? '' }}">
                                 <input type="hidden" name="participating_incubatees[{{ $index }}][cfa_submission_id]" value="{{ (int) ($inc['cfa_submission_id'] ?? 0) }}">
                                 <input type="hidden" name="participating_incubatees[{{ $index }}][legacy_application_id]" value="{{ (int) ($inc['legacy_application_id'] ?? 0) }}">
+                                <input type="hidden" name="participating_incubatees[{{ $index }}][legacy_phase1_application_id]" value="{{ (int) ($inc['legacy_phase1_application_id'] ?? 0) }}">
                                 <input type="hidden" name="participating_incubatees[{{ $index }}][name]" value="{{ $inc['name'] ?? '' }}">
                                 <input type="hidden" name="participating_incubatees[{{ $index }}][application_no]" value="{{ $inc['application_no'] ?? '' }}">
                             @endforeach

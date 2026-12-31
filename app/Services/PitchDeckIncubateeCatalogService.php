@@ -243,13 +243,15 @@ class PitchDeckIncubateeCatalogService
     /**
      * @param  list<int>  $cfaIds
      * @param  list<int>  $legacyIds
-     * @return array{cfa: array<int, array<string, mixed>>, legacy: array<int, array<string, mixed>>}
+     * @param  list<int>  $phase1Ids
+     * @return array{cfa: array<int, array<string, mixed>>, legacy: array<int, array<string, mixed>>, phase1: array<int, array<string, mixed>>}
      */
-    public function profilesByIncubateeIds(array $cfaIds, array $legacyIds): array
+    public function profilesByIncubateeIds(array $cfaIds, array $legacyIds, array $phase1Ids = []): array
     {
         return [
             'cfa' => $this->cfaProfilesById($cfaIds),
             'legacy' => $this->legacyProfilesById($legacyIds),
+            'phase1' => $this->phase1ProfilesById($phase1Ids),
         ];
     }
 

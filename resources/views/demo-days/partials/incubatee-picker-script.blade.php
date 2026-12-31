@@ -36,8 +36,10 @@
         }
         const cfa = parseInt(item.cfa_submission_id || '0', 10) || 0;
         const legacy = parseInt(item.legacy_application_id || '0', 10) || 0;
+        const phase1 = parseInt(item.legacy_phase1_application_id || '0', 10) || 0;
         if (cfa > 0) return 'cfa:' + cfa;
         if (legacy > 0) return 'legacy:' + legacy;
+        if (phase1 > 0) return 'phase1:' + phase1;
         return '';
     }
 
@@ -162,6 +164,7 @@
                 key: key,
                 cfa_submission_id: item.cfa_submission_id ? String(item.cfa_submission_id) : '0',
                 legacy_application_id: item.legacy_application_id ? String(item.legacy_application_id) : '0',
+                legacy_phase1_application_id: item.legacy_phase1_application_id ? String(item.legacy_phase1_application_id) : '0',
                 name: item.name || '',
                 application_no: item.application_no || '',
                 gender: item.gender || '',
@@ -245,7 +248,7 @@
         if (q.length < 2) {
             lastResults = [];
             updateResultsCount(0);
-            resultsPanel.innerHTML = '<p class="pdp-picker__empty">Type at least 2 characters to search all Phase 3 CFA and Phase 2 applicants.</p>';
+            resultsPanel.innerHTML = '<p class="pdp-picker__empty">Type at least 2 characters to search all Phase 3 CFA, Phase 2, and Phase 1 applicants.</p>';
             renderDetail(null);
             return;
         }
@@ -288,6 +291,7 @@
                 key: key,
                 cfa_submission_id: parseInt(row.cfa_submission_id || '0', 10) || 0,
                 legacy_application_id: parseInt(row.legacy_application_id || '0', 10) || 0,
+                legacy_phase1_application_id: parseInt(row.legacy_phase1_application_id || '0', 10) || 0,
                 name: row.name || '',
                 application_no: row.application_no || '',
                 district: row.district || '',

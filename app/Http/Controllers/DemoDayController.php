@@ -423,9 +423,11 @@ class DemoDayController extends Controller
             'participating_incubatees' => ['nullable', 'array'],
             'participating_incubatees.*.cfa_submission_id' => ['nullable', 'integer', 'min:0'],
             'participating_incubatees.*.legacy_application_id' => ['nullable', 'integer', 'min:0'],
+            'participating_incubatees.*.legacy_phase1_application_id' => ['nullable', 'integer', 'min:0'],
             'participating_incubatees.*.key' => ['nullable', 'string', 'max:64'],
             'participating_incubatees.*.name' => ['nullable', 'string', 'max:255'],
             'participating_incubatees.*.application_no' => ['nullable', 'string', 'max:64'],
+            'participating_incubatees.*.gender' => ['nullable', 'string', 'max:32'],
             'event_date' => $existingEventDate !== null
                 ? TodayOnlyDate::rulesAllowingExisting($existingEventDate)
                 : TodayOnlyDate::rules(),
@@ -537,6 +539,8 @@ class DemoDayController extends Controller
             'showRoute' => $isAdmin ? 'admin.demo-days.show' : 'spoc.demo-days.show',
             'attachmentRoute' => $isAdmin ? 'admin.demo-days.attachment' : 'spoc.demo-days.attachment',
             'createRoute' => FundingSchematicConvergenceAccess::canSubmit($user) ? 'spoc.demo-days.create' : null,
+            'editRoute' => FundingSchematicConvergenceAccess::canSubmit($user) ? 'spoc.demo-days.edit' : null,
+            'destroyRoute' => $isAdmin ? 'admin.demo-days.destroy' : 'spoc.demo-days.destroy',
             'deliverableStats' => [
                 'events_fy' => DemoDaysDeliverablesSupport::countEvents(
                     $activeFy?->starts_on ? \Carbon\Carbon::parse($activeFy->starts_on) : null,

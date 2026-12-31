@@ -126,6 +126,7 @@ class DemoDay extends Model
             ),
             'cfa_submission_id' => $this->cfa_submission_id ? (int) $this->cfa_submission_id : null,
             'legacy_application_id' => $this->legacy_application_id ? (int) $this->legacy_application_id : null,
+            'legacy_phase1_application_id' => null,
             'name' => (string) $this->incubatee_name,
             'application_no' => $this->application_no,
             'district_id' => $this->district_id ? (int) $this->district_id : null,

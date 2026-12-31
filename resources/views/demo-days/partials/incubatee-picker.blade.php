@@ -14,7 +14,7 @@
             <span id="ddyResultsCount" class="pdp-picker__count" hidden>0</span>
         </div>
         <div id="ddyResults" class="pdp-picker__body pdp-picker__body--results" role="listbox" aria-label="Incubatee search results">
-            <p class="pdp-picker__empty">Type at least 2 characters to search all Phase 3 CFA and Phase 2 applicants.</p>
+            <p class="pdp-picker__empty">Type at least 2 characters to search all Phase 3 CFA, Phase 2, and Phase 1 applicants.</p>
         </div>
     </div>
     <div class="pdp-picker__col">
