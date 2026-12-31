@@ -39,6 +39,26 @@ class SpocBulkApproveTest extends TestCase
         $this->assertSame((int) $spoc->id, (int) $caseA->fresh()->approved_by);
     }
 
+    public function test_aadil_can_bulk_approve_pending_cases(): void
+    {
+        app(AppSettingsService::class)->setMany(['service_module.enabled' => true]);
+
+        [$district, $staff, $spoc, $service] = $this->seedSpocContext('aadil.ishrat@pwc.com');
+        $caseA = $this->createPendingCase($district, $service, 'SC-BULK-AADIL-1');
+        $caseB = $this->createPendingCase($district, $service, 'SC-BULK-AADIL-2');
+
+        $this->actingAs($spoc)
+            ->post(route('spoc.service-cases.bulk-approve'), [
+                'case_ids' => [$caseA->id, $caseB->id],
+            ])
+            ->assertRedirect(route('spoc.service-cases.index'))
+            ->assertSessionHas('status');
+
+        $this->assertSame(ServiceCase::STATUS_APPROVED, $caseA->fresh()->status);
+        $this->assertSame(ServiceCase::STATUS_APPROVED, $caseB->fresh()->status);
+        $this->assertSame((int) $spoc->id, (int) $caseA->fresh()->approved_by);
+    }
+
     public function test_other_spoc_cannot_bulk_approve(): void
     {
         app(AppSettingsService::class)->setMany(['service_module.enabled' => true]);
@@ -79,6 +99,20 @@ class SpocBulkApproveTest extends TestCase
             ->assertOk()
             ->assertDontSee('Select pending on page', false)
             ->assertDontSee('Approve selected', false);
+    }
+
+    public function test_aadil_sees_bulk_approve_ui(): void
+    {
+        app(AppSettingsService::class)->setMany(['service_module.enabled' => true]);
+
+        [$district, $staff, $aadil, $service] = $this->seedSpocContext('aadil.ishrat@pwc.com');
+        $this->createPendingCase($district, $service, 'SC-BULK-UI-AADIL');
+
+        $this->actingAs($aadil)
+            ->get(route('spoc.service-cases.index'))
+            ->assertOk()
+            ->assertSee('Select pending on page', false)
+            ->assertSee('Approve selected', false);
     }
 
     public function test_spoc_queue_highlights_through_reap_convergence_cases(): void
