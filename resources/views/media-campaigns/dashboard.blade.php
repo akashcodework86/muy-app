@@ -14,7 +14,7 @@
 
     <div class="bc-card">
         <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
-            <h3 style="margin:0; font-size:1rem;">{{ !empty($isAdminView) ? 'All media campaign entries' : 'Your media campaign entries' }}</h3>
+            <h3 style="margin:0; font-size:1rem;">{{ !empty($isAdminView) ? 'All IEC activity entries' : 'Your IEC activity entries' }}</h3>
             <div style="display:flex; gap:0.5rem;">
                 @if ($createRoute)<a href="{{ route($createRoute) }}" class="bc-btn">+ New entry</a>@endif
                 <a href="{{ route($exportRoute, request()->only(['q','from','to','media_type'])) }}" class="bc-btn">Export CSV</a>
@@ -25,7 +25,7 @@
                 <div><label style="font-size:0.78rem;font-weight:700;">Search</label><input type="search" name="q" value="{{ $filters['q'] ?? '' }}" style="width:100%;padding:0.55rem;border:1px solid #cbd5e1;border-radius:8px;"></div>
                 <div><label style="font-size:0.78rem;font-weight:700;">From</label><input type="date" name="from" value="{{ $filters['from'] ?? '' }}" style="width:100%;padding:0.55rem;border:1px solid #cbd5e1;border-radius:8px;"></div>
                 <div><label style="font-size:0.78rem;font-weight:700;">To</label><input type="date" name="to" value="{{ $filters['to'] ?? '' }}" style="width:100%;padding:0.55rem;border:1px solid #cbd5e1;border-radius:8px;"></div>
-                <div><label style="font-size:0.78rem;font-weight:700;">Media type</label>
+                <div><label style="font-size:0.78rem;font-weight:700;">Mode</label>
                     <select name="media_type" style="width:100%;padding:0.55rem;border:1px solid #cbd5e1;border-radius:8px;">
                         <option value="">All</option>
                         @foreach ($mediaTypes as $v => $l)<option value="{{ $v }}" @selected(($filters['media_type'] ?? '') === $v)>{{ $l }}</option>@endforeach
@@ -42,11 +42,12 @@
                     <tr>
                         <th class="bc-serial">#</th>
                         <th>Date</th>
-                        <th>Title</th>
-                        <th>Media</th>
+                        <th>Activity name</th>
+                        <th>Mode</th>
+                        <th>Venue</th>
                         <th>Channel</th>
                         <th>Coverage</th>
-                        <th>Files</th>
+                        <th>Photos</th>
                         <th>By</th>
                         <th></th>
                     </tr>
@@ -64,14 +65,15 @@
                         <td>{{ $row->campaign_date?->format('d M Y') }}</td>
                         <td>{{ $row->campaign_title }}</td>
                         <td>{{ \App\Support\BrandingCommunicationOptions::mediaTypeLabel((string) $row->media_type) }}</td>
-                        <td>{{ $row->channel_name }}</td>
-                        <td>{{ $row->coverage_area }}</td>
-                        <td>{{ $mediaCount }} media</td>
+                        <td>{{ $row->venue ?: '—' }}</td>
+                        <td>{{ $row->channel_name ?: '—' }}</td>
+                        <td>{{ $row->coverage_area ?: '—' }}</td>
+                        <td>{{ $mediaCount }}</td>
                         <td>{{ $row->submitted_by_name }}</td>
                         <td><a href="{{ route($showRoute, $row) }}" class="bc-link">View</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="9" style="color:#64748b;">No entries yet.</td></tr>
+                    <tr><td colspan="10" style="color:#64748b;">No entries yet.</td></tr>
                 @endforelse
                 </tbody>
             </table>

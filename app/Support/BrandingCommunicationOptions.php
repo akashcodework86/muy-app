@@ -40,6 +40,12 @@ final class BrandingCommunicationOptions
 
     public static function mediaTypeLabel(string $value): string
     {
-        return self::mediaTypes()[$value] ?? $value;
+        $legacy = [
+            'newspaper' => 'Newspaper',
+            'radio' => 'Radio',
+            'both' => 'Both',
+        ];
+
+        return self::mediaTypes()[$value] ?? $legacy[$value] ?? $value;
     }
 }

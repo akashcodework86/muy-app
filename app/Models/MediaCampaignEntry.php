@@ -16,6 +16,7 @@ class MediaCampaignEntry extends Model
         'channel_name',
         'coverage_area',
         'campaign_title',
+        'venue',
         'ad_size_or_duration',
         'document_disk',
         'document_path',

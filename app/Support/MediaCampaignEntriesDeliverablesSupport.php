@@ -37,6 +37,7 @@ final class MediaCampaignEntriesDeliverablesSupport
                 't.channel_name',
                 't.coverage_area',
                 't.campaign_title',
+                't.venue',
                 't.submitted_by_name',
             ])
             ->orderByDesc('t.campaign_date')
@@ -49,9 +50,9 @@ final class MediaCampaignEntriesDeliverablesSupport
                 'id' => (int) $row->id,
                 'reference' => 'Campaign #'.$row->id,
                 'applicant' => (string) ($row->campaign_title ?: '—'),
-                'district' => (string) ($row->coverage_area ?: 'State'),
+                'district' => (string) ($row->coverage_area ?: ($row->venue ?: 'State')),
                 'hub' => BrandingCommunicationOptions::mediaTypeLabel((string) $row->media_type),
-                'service' => (string) ($row->channel_name ?: '—'),
+                'service' => (string) ($row->venue ?: ($row->channel_name ?: '—')),
                 'spoc' => (string) ($row->submitted_by_name ?: '—'),
                 'status' => 'Logged',
                 'date' => self::formatDate($row->campaign_date),

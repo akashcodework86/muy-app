@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Media campaign entry')
+@section('title', 'IEC activity entry')
 @section('heading', \App\Models\MediaCampaignEntry::MODULE_LABEL)
 
 @push('styles')
@@ -14,12 +14,10 @@
         <h3 class="bc-card__title">{{ $row->campaign_title }}</h3>
         <dl style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0.75rem 1rem; margin:0;">
             <div><dt style="font-size:0.72rem;font-weight:700;color:#64748b;">Date</dt><dd>{{ $row->campaign_date?->format('d M Y') }}</dd></div>
-            <div><dt style="font-size:0.72rem;font-weight:700;color:#64748b;">Media type</dt><dd>{{ \App\Support\BrandingCommunicationOptions::mediaTypeLabel((string) $row->media_type) }}</dd></div>
-            <div><dt style="font-size:0.72rem;font-weight:700;color:#64748b;">Channel</dt><dd>{{ $row->channel_name }}</dd></div>
-            <div><dt style="font-size:0.72rem;font-weight:700;color:#64748b;">Coverage</dt><dd>{{ $row->coverage_area }}</dd></div>
-            @if ($row->ad_size_or_duration)
-            <div><dt style="font-size:0.72rem;font-weight:700;color:#64748b;">Ad size / duration</dt><dd>{{ $row->ad_size_or_duration }}</dd></div>
-            @endif
+            <div><dt style="font-size:0.72rem;font-weight:700;color:#64748b;">Mode</dt><dd>{{ \App\Support\BrandingCommunicationOptions::mediaTypeLabel((string) $row->media_type) }}</dd></div>
+            <div><dt style="font-size:0.72rem;font-weight:700;color:#64748b;">Venue</dt><dd>{{ $row->venue ?: '—' }}</dd></div>
+            <div><dt style="font-size:0.72rem;font-weight:700;color:#64748b;">Channel</dt><dd>{{ $row->channel_name ?: '—' }}</dd></div>
+            <div><dt style="font-size:0.72rem;font-weight:700;color:#64748b;">Coverage</dt><dd>{{ $row->coverage_area ?: '—' }}</dd></div>
             <div><dt style="font-size:0.72rem;font-weight:700;color:#64748b;">Submitted by</dt><dd>{{ $row->submitted_by_name }}</dd></div>
             @if ($row->remarks)
             <div style="grid-column:1/-1;"><dt style="font-size:0.72rem;font-weight:700;color:#64748b;">Note</dt><dd>{{ $row->remarks }}</dd></div>
@@ -30,7 +28,7 @@
         @endif
         @if ($row->attachments->isNotEmpty())
             <div style="margin-top:1rem;">
-                <p style="font-size:0.82rem;font-weight:700;margin:0 0 0.5rem;">Multimedia proof</p>
+                <p style="font-size:0.82rem;font-weight:700;margin:0 0 0.5rem;">Photos</p>
                 <div class="bc-media-preview">
                     @foreach ($row->attachments as $attachment)
                         @if ($attachment->attachment_type === 'image')

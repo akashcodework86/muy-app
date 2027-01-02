@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Branding, Communication & Knowledge Management entries (MIS 10.2–10.4) — Sanjna Mishra only.
+ * Branding, Communication & Knowledge Management entries (MIS 10.2–10.5).
  */
 return [
     'submitter_user_ids' => array_values(array_filter(array_map(
@@ -11,6 +11,7 @@ return [
 
     'submitter_names' => [
         'Sanjna Mishra',
+        'Aadil Ishrat',
     ],
 
     'story_types' => [
@@ -26,9 +27,8 @@ return [
     ],
 
     'media_types' => [
-        'newspaper' => 'Newspaper',
-        'radio' => 'Radio',
-        'both' => 'Both',
+        'iec_material' => 'IEC Material',
+        'iec_promotion' => 'IEC Promotion',
     ],
 
     'media_campaign_max_attachments' => 5,

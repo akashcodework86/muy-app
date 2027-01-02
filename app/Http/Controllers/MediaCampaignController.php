@@ -51,33 +51,28 @@ class MediaCampaignController extends Controller
         $validated = $request->validate([
             'campaign_date' => TodayOnlyDate::rules(),
             'media_type' => ['required', 'string', Rule::in(array_keys(BrandingCommunicationOptions::mediaTypes()))],
-            'channel_name' => ['required', 'string', 'max:255'],
-            'coverage_area' => ['required', 'string', 'max:191'],
+            'channel_name' => ['nullable', 'string', 'max:255'],
+            'coverage_area' => ['nullable', 'string', 'max:191'],
             'campaign_title' => ['required', 'string', 'max:255'],
-            'ad_size_or_duration' => ['nullable', 'string', 'max:128'],
-            'document' => ['required', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:20480'],
+            'venue' => ['required', 'string', 'max:255'],
             'multimedia' => ['required', 'array', 'min:1', 'max:'.$maxAttachments],
-            'multimedia.*' => ['file', 'mimes:jpg,jpeg,png,webp,mp3,m4a,wav,mp4', 'max:20480'],
+            'multimedia.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:20480'],
             'remarks' => ['nullable', 'string', 'max:5000'],
         ], [
-            'multimedia.required' => 'Upload at least one photo, audio, or video proof.',
-            'multimedia.min' => 'Upload at least one photo, audio, or video proof.',
+            'multimedia.required' => 'Upload at least one photo.',
+            'multimedia.min' => 'Upload at least one photo.',
         ]);
 
-        $document = $this->storeDocument($request->file('document'), 'media-campaigns/documents');
         $multimediaFiles = array_values(array_filter((array) $request->file('multimedia', [])));
 
-        DB::transaction(function () use ($user, $validated, $document, $multimediaFiles): void {
+        DB::transaction(function () use ($user, $validated, $multimediaFiles): void {
             $entry = MediaCampaignEntry::query()->create([
                 'campaign_date' => $validated['campaign_date'],
                 'media_type' => (string) $validated['media_type'],
-                'channel_name' => trim((string) $validated['channel_name']),
-                'coverage_area' => trim((string) $validated['coverage_area']),
+                'channel_name' => $this->nullableTrim($validated['channel_name'] ?? null),
+                'coverage_area' => $this->nullableTrim($validated['coverage_area'] ?? null),
                 'campaign_title' => trim((string) $validated['campaign_title']),
-                'ad_size_or_duration' => $this->nullableTrim($validated['ad_size_or_duration'] ?? null),
-                'document_disk' => $document['disk'],
-                'document_path' => $document['path'],
-                'document_original_name' => $document['name'],
+                'venue' => trim((string) $validated['venue']),
                 'remarks' => $this->nullableTrim($validated['remarks'] ?? null),
                 'submitted_by_user_id' => (int) $user->id,
                 'submitted_by_name' => (string) $user->name,
@@ -99,7 +94,7 @@ class MediaCampaignController extends Controller
 
         return redirect()
             ->route('spoc.media-campaigns.dashboard')
-            ->with('status', 'Media campaign entry logged successfully.');
+            ->with('status', 'IEC activity logged successfully.');
     }
 
     public function dashboard(Request $request): View
@@ -119,6 +114,7 @@ class MediaCampaignController extends Controller
             $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
             $query->where(function ($q) use ($like): void {
                 $q->where('campaign_title', 'like', $like)
+                    ->orWhere('venue', 'like', $like)
                     ->orWhere('channel_name', 'like', $like)
                     ->orWhere('coverage_area', 'like', $like)
                     ->orWhere('remarks', 'like', $like)
@@ -259,26 +255,6 @@ class MediaCampaignController extends Controller
     }
 
     /**
-     * @return array{disk: string, path: string, name: string}
-     */
-    private function storeDocument(UploadedFile $file, string $folder): array
-    {
-        $original = $file->getClientOriginalName() ?: 'document.pdf';
-        $disk = (string) config('filesystems.default', 'local');
-        $path = $file->storeAs(
-            $folder.'/'.now()->format('Y/m'),
-            Str::uuid()->toString().'_'.Str::slug(pathinfo($original, PATHINFO_FILENAME)).'.'.$file->getClientOriginalExtension(),
-            $disk,
-        );
-
-        return [
-            'disk' => $disk,
-            'path' => $path,
-            'name' => $original,
-        ];
-    }
-
-    /**
      * @param  list<UploadedFile|null>  $files
      * @return list<array{disk: string, path: string, original_name: string, mime: string, size_bytes: int, type: string}>
      */
@@ -394,7 +370,7 @@ class MediaCampaignController extends Controller
             }
 
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['#', 'Date', 'Title', 'Media type', 'Channel', 'Coverage', 'Multimedia files', 'Submitted by']);
+            fputcsv($out, ['#', 'Date', 'Activity name', 'Mode', 'Venue', 'Channel', 'Coverage', 'Photos', 'Submitted by']);
 
             $serial = 1;
             foreach ($rows as $row) {
@@ -407,6 +383,7 @@ class MediaCampaignController extends Controller
                     $row->campaign_date?->format('Y-m-d') ?? '',
                     $row->campaign_title,
                     BrandingCommunicationOptions::mediaTypeLabel((string) $row->media_type),
+                    $row->venue,
                     $row->channel_name,
                     $row->coverage_area,
                     (int) ($row->attachments_count ?? $row->attachments()->count()),

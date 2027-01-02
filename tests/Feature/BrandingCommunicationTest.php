@@ -69,18 +69,16 @@ class BrandingCommunicationTest extends TestCase
         ]);
     }
 
-    public function test_sanjna_can_create_media_campaign_with_document_and_multimedia(): void
+    public function test_sanjna_can_create_media_campaign_with_photos(): void
     {
         Storage::fake('local');
         $sanjna = $this->sanjna();
 
         $response = $this->actingAs($sanjna)->post(route('spoc.media-campaigns.store'), [
-            'campaign_date' => '2026-06-02',
-            'media_type' => 'radio',
-            'channel_name' => 'Red FM',
-            'coverage_area' => 'Dehradun',
-            'campaign_title' => 'MUY Radio Spot',
-            'document' => UploadedFile::fake()->create('script.pdf', 100, 'application/pdf'),
+            'campaign_date' => now()->toDateString(),
+            'media_type' => 'iec_material',
+            'campaign_title' => 'MUY poster drive',
+            'venue' => 'Dehradun',
             'multimedia' => [
                 UploadedFile::fake()->image('proof.jpg'),
             ],
@@ -89,10 +87,40 @@ class BrandingCommunicationTest extends TestCase
         $response->assertRedirect(route('spoc.media-campaigns.dashboard'));
 
         $this->assertDatabaseHas('media_campaign_entries', [
-            'campaign_title' => 'MUY Radio Spot',
+            'campaign_title' => 'MUY poster drive',
+            'venue' => 'Dehradun',
+            'media_type' => 'iec_material',
             'submitted_by_user_id' => $sanjna->id,
         ]);
 
         $this->assertDatabaseCount('media_campaign_attachments', 1);
+    }
+
+    public function test_aadil_can_open_branding_communication_forms(): void
+    {
+        $aadil = User::factory()->create([
+            'role' => 'state_staff',
+            'name' => 'Aadil Ishrat',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($aadil)
+            ->get(route('spoc.media-campaigns.create'))
+            ->assertOk()
+            ->assertSee('Activity name')
+            ->assertSee('IEC Material')
+            ->assertSee('IEC Promotion');
+
+        $this->actingAs($aadil)
+            ->get(route('spoc.case-study-entries.create'))
+            ->assertOk();
+
+        $this->actingAs($aadil)
+            ->get(route('spoc.muy-newsletters.create'))
+            ->assertOk();
+
+        $this->actingAs($aadil)
+            ->get(route('spoc.buyer-seller-meets.create'))
+            ->assertOk();
     }
 }
