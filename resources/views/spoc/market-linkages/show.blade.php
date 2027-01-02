@@ -51,6 +51,9 @@
                     <th style="text-align:left;padding:0.6rem 0.7rem;border-bottom:1px solid #e5e7eb;">Date</th>
                     <th style="text-align:left;padding:0.6rem 0.7rem;border-bottom:1px solid #e5e7eb;">Link / URL</th>
                     <th style="text-align:left;padding:0.6rem 0.7rem;border-bottom:1px solid #e5e7eb;">Document</th>
+                    @if ($submission->partners->contains('linkage_mode', 'offline'))
+                        <th style="text-align:left;padding:0.6rem 0.7rem;border-bottom:1px solid #e5e7eb;">Actual Sales Amount (₹)</th>
+                    @endif
                 </tr>
             </thead>
             <tbody>
@@ -78,6 +81,11 @@
                                 <span style="color:#94a3b8;">—</span>
                             @endif
                         </td>
+                        @if ($submission->partners->contains('linkage_mode', 'offline'))
+                            <td style="padding:0.6rem 0.7rem;border-bottom:1px solid #f1f5f9;">
+                                {{ $partner->linkage_mode !== 'offline' ? '-' : ($partner->actual_sales_amount !== null ? number_format((float) $partner->actual_sales_amount, 2) : 'Not entered') }}
+                            </td>
+                        @endif
                     </tr>
                 @endforeach
             </tbody>

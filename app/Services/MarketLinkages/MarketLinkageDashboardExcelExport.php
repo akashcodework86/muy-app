@@ -82,6 +82,8 @@ class MarketLinkageDashboardExcelExport
             ['Partner entries', (string) (int) ($stats['partner_records'] ?? 0)],
             ['Online linkages', (string) (int) ($stats['online_partners'] ?? 0)],
             ['Offline linkages', (string) (int) ($stats['offline_partners'] ?? 0)],
+            ['Reported offline sales (INR)', ($stats['offline_sales_amount'] ?? null) === null ? 'Not entered' : number_format((float) $stats['offline_sales_amount'], 2, '.', '')],
+            ['Offline entries with amount', (string) (int) ($stats['offline_sales_reported'] ?? 0)],
         ]);
 
         XL::autoSizeColumns($sheet, 'A', 'A');
@@ -169,7 +171,7 @@ class MarketLinkageDashboardExcelExport
             $headers[] = 'District';
         }
         $headers = array_merge($headers, [
-            'Incubatee', 'Application no', 'Partner name', 'Linkage type', 'Linkage date', 'Link / URL', 'Bill', 'Recorded at', 'Recorded by', 'Submission ID',
+            'Incubatee', 'Application no', 'Partner name', 'Linkage type', 'Linkage date', 'Link / URL', 'Bill', 'Actual Sales Amount (INR)', 'Recorded at', 'Recorded by', 'Submission ID',
         ]);
 
         $lastCol = XL::writeTableHeader($sheet, 1, $headers);
@@ -191,6 +193,7 @@ class MarketLinkageDashboardExcelExport
                 $row[] = XL::sanitizeCell($p['linkage_date_display'] ?? ($p['linkage_date'] ?? ''));
                 $row[] = XL::sanitizeCell($p['link_url'] ?? '');
                 $row[] = ! empty($p['has_document']) ? 'Yes' : 'No';
+                $row[] = ($p['actual_sales_amount'] ?? null) === null ? '' : (float) $p['actual_sales_amount'];
                 $row[] = XL::sanitizeCell($p['recorded_at'] ?? '');
                 $row[] = XL::sanitizeCell($p['recorded_by'] ?? '');
                 $row[] = (int) ($p['submission_id'] ?? 0);
@@ -212,7 +215,9 @@ class MarketLinkageDashboardExcelExport
         $link = trim((string) ($p['link_url'] ?? '')) !== '' ? (string) $p['link_url'] : 'No link';
         $bill = ! empty($p['has_document']) ? 'Bill: Yes' : 'Bill: No';
 
-        return $name.' | '.$mode.' | '.$date.' | '.$link.' | '.$bill;
+        $sales = ($p['linkage_mode'] ?? '') === 'offline' ? ' | Sales INR: '.(($p['actual_sales_amount'] ?? null) === null ? 'Not entered' : $p['actual_sales_amount']) : '';
+
+        return $name.' | '.$mode.' | '.$date.' | '.$link.' | '.$bill.$sales;
     }
 
     /**

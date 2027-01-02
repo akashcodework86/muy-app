@@ -707,6 +707,70 @@ class MarketLinkageTest extends TestCase
             ->assertSee('Pending Only');
     }
 
+    public function test_offline_sales_amount_is_optional_and_online_amount_is_ignored(): void
+    {
+        config(['database.connections.legacy' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => ''],
+            'database.connections.legacy_phase1' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]);
+        Storage::fake('local');
+        $district = $this->createDistrict();
+        $staff = User::factory()->create(['role' => 'district_staff', 'district_id' => $district->id, 'is_active' => true]);
+        $cfaId = $this->seedOnboardedApplicant($district, 'APP-ML-SALES-1', 'Sales Test');
+        $this->actingAs($staff)->get(route('staff.market-linkages.create'))->assertOk()->assertSee('Actual Sales Amount');
+        $this->actingAs($staff)->post(route('staff.market-linkages.store'), [
+            'cfa_submission_id' => $cfaId,
+            'partners' => [
+                ['partner_name' => 'Offline Sale', 'linkage_mode' => 'offline', 'linkage_date' => now()->toDateString(),
+                    'actual_sales_amount' => '1250.50', 'bill_document' => UploadedFile::fake()->create('sales.pdf', 10, 'application/pdf')],
+                ['partner_name' => 'Offline Missing', 'linkage_mode' => 'offline', 'linkage_date' => now()->toDateString()],
+                ['partner_name' => 'Online Shop', 'linkage_mode' => 'online', 'linkage_date' => now()->toDateString(),
+                    'actual_sales_amount' => '999', 'link_url' => 'https://example.com'],
+            ],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame('1250.50', MarketLinkagePartner::where('partner_name', 'Offline Sale')->firstOrFail()->actual_sales_amount);
+        $this->assertNull(MarketLinkagePartner::where('partner_name', 'Offline Missing')->firstOrFail()->actual_sales_amount);
+        $this->assertNull(MarketLinkagePartner::where('partner_name', 'Online Shop')->firstOrFail()->actual_sales_amount);
+        $this->approveAllMarketLinkages($staff);
+        $this->actingAs($staff)->get(route('staff.market-linkages.dashboard'))
+            ->assertOk()->assertSee('Reported Offline Sales Amount')->assertSee('1,250.50')
+            ->assertSee('1 of 2 offline entries with amount')->assertSee('Edit amount');
+    }
+
+    public function test_offline_sales_backfill_preserves_approval_and_records_audit(): void
+    {
+        $district = $this->createDistrict();
+        $staff = User::factory()->create(['role' => 'district_staff', 'district_id' => $district->id, 'is_active' => true]);
+        $otherStaff = User::factory()->create(['role' => 'district_staff', 'district_id' => $this->createDistrict('almora', 'Almora')->id, 'is_active' => true]);
+        $spoc = User::factory()->create(['role' => 'state_staff', 'is_active' => true]);
+        $submission = MarketLinkageSubmission::create([
+            'submitted_by_user_id' => $staff->id, 'submitted_by_name' => $staff->name,
+            'district_id' => $district->id, 'district_name' => $district->name, 'incubatee_name' => 'Existing Sale',
+            'status' => ServiceCase::STATUS_APPROVED, 'approved_by' => $spoc->id, 'approved_at' => now()->subDays(10),
+        ]);
+        $offline = $submission->partners()->create(['partner_name' => 'Old Bill', 'linkage_mode' => 'offline',
+            'linkage_date' => now()->subMonths(2)->toDateString(), 'document_path' => 'old/sales.pdf', 'document_disk' => 'local']);
+        $online = $submission->partners()->create(['partner_name' => 'Online', 'linkage_mode' => 'online',
+            'linkage_date' => now()->subMonths(2)->toDateString(), 'document_path' => 'old/online.pdf']);
+        $noDoc = $submission->partners()->create(['partner_name' => 'No Bill', 'linkage_mode' => 'offline',
+            'linkage_date' => now()->subMonths(2)->toDateString()]);
+        $url = route('staff.market-linkages.sales-amount', [$submission, $offline]);
+        $before = $submission->fresh()->getAttributes();
+        $this->actingAs($staff)->get(route('staff.market-linkages.show', $submission))->assertOk()->assertSee('Actual Sales Amount');
+        $this->actingAs($otherStaff)->patch($url, ['actual_sales_amount' => 50])->assertForbidden();
+        $this->actingAs($staff)->patch($url, ['actual_sales_amount' => -1])->assertSessionHasErrors('actual_sales_amount');
+        $this->actingAs($staff)->patch($url, ['actual_sales_amount' => '1.234'])->assertSessionHasErrors('actual_sales_amount');
+        $this->actingAs($staff)->patch(route('staff.market-linkages.sales-amount', [$submission, $online]), ['actual_sales_amount' => 1])->assertForbidden();
+        $this->actingAs($staff)->patch(route('staff.market-linkages.sales-amount', [$submission, $noDoc]), ['actual_sales_amount' => 1])->assertForbidden();
+        $this->actingAs($staff)->patch($url, ['actual_sales_amount' => '5500.25'])->assertSessionHasNoErrors()
+            ->assertRedirect(route('staff.market-linkages.show', $submission));
+        $this->assertSame('5500.25', $offline->fresh()->actual_sales_amount);
+        $this->assertSame('old/sales.pdf', $offline->fresh()->document_path);
+        $this->assertSame($before, $submission->fresh()->getAttributes());
+        $this->assertDatabaseHas('audit_logs', ['user_id' => $staff->id, 'subject_id' => $offline->id, 'action' => 'market_linkage.sales_amount_updated']);
+        $this->assertSame(3, $submission->partners()->count());
+        $this->assertNull($online->fresh()->actual_sales_amount);
+        $this->assertNull($noDoc->fresh()->actual_sales_amount);
+    }
+
     private function approveAllMarketLinkages(User $approver): void
     {
         MarketLinkageSubmission::query()->update([

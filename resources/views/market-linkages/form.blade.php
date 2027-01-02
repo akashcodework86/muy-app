@@ -263,6 +263,10 @@
                         <label style="display:block;font-weight:600;font-size:0.85rem;margin-bottom:0.2rem;">Linkage date <span class="ml-req" style="color:#b91c1c;">*</span></label>
                         <input type="date" data-field="linkage_date" required min="{{ now()->startOfMonth()->toDateString() }}" max="{{ now()->endOfMonth()->toDateString() }}" data-month-start="{{ now()->startOfMonth()->toDateString() }}" data-month-end="{{ now()->endOfMonth()->toDateString() }}" data-today="{{ now()->toDateString() }}" style="width:100%;padding:0.45rem 0.5rem;border:1px solid #d4d4d8;border-radius:6px;">
                     </div>
+                    <div class="ml-sales-wrap" hidden>
+                        <label style="display:block;font-weight:600;font-size:0.85rem;margin-bottom:0.2rem;">Actual Sales Amount (₹)</label>
+                        <input type="number" data-field="actual_sales_amount" min="0" max="9999999999.99" step="0.01" disabled placeholder="Amount as per bill (optional)" style="width:100%;padding:0.45rem 0.5rem;border:1px solid #d4d4d8;border-radius:6px;">
+                    </div>
                     <div class="ml-bill-wrap">
                         <label style="display:block;font-weight:600;font-size:0.85rem;margin-bottom:0.2rem;">Bill / document <span style="font-weight:400;color:#71717a;">(optional)</span></label>
                         <input type="file" data-field="bill_document" accept=".pdf,.jpg,.jpeg,.png,.webp,image/*,application/pdf" style="font-size:0.85rem;">
@@ -279,6 +283,7 @@
                     'linkage_mode' => $p->linkage_mode,
                     'linkage_date' => $p->linkage_date?->format('Y-m-d') ?? '',
                     'link_url' => $p->link_url ?? '',
+                    'actual_sales_amount' => $p->actual_sales_amount,
                 ])->values()->all();
             }
             if (! is_array($oldPartnersForForm) || $oldPartnersForForm === []) {
@@ -464,7 +469,15 @@
                     const linkIn = row.querySelector('[data-field="link_url"]');
                     const dateIn = row.querySelector('[data-field="linkage_date"]');
                     const billWrap = row.querySelector('.ml-bill-wrap');
+                    const salesWrap = row.querySelector('.ml-sales-wrap');
+                    const salesIn = row.querySelector('[data-field="actual_sales_amount"]');
                     const removeBtn = row.querySelector('.ml-remove-partner');
+
+                    function syncSalesAmount() {
+                        const offline = modeSel.value === 'offline';
+                        salesWrap.hidden = !offline;
+                        salesIn.disabled = !offline || !!opts.prior;
+                    }
 
                     function syncLinkUrlRequired() {
                         if (!linkWrap || !linkIn || opts.prior) return;
@@ -482,6 +495,7 @@
                         modeSel.value = data.linkage_mode_raw || data.linkage_mode || '';
                         dateIn.value = data.linkage_date || '';
                         if (linkIn) linkIn.value = data.link_url || '';
+                        salesIn.value = data.actual_sales_amount ?? '';
                     } else if (!opts.prior) {
                         dateIn.value = TODAY;
                     }
@@ -512,7 +526,9 @@
                         }
                     }
 
+                    syncSalesAmount();
                     if (!opts.prior) {
+                        modeSel.addEventListener('change', syncSalesAmount);
                         modeSel.addEventListener('change', syncLinkUrlRequired);
                         syncLinkUrlRequired();
                     }

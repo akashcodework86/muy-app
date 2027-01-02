@@ -341,6 +341,13 @@
             </div>
         </div>
 
+        @if (($filters['linkage_mode'] ?? '') !== 'online')
+            <div class="ml-stat ml-stat--offline" style="margin:.6rem 0 1rem;">
+                <div class="ml-stat__label">Reported Offline Sales Amount (₹)</div>
+                <div class="ml-stat__value">{{ ($stats['offline_sales_amount'] ?? null) !== null ? number_format((float) $stats['offline_sales_amount'], 2) : 'Not entered' }}</div>
+                <div class="ml-stat__hint">{{ $stats['offline_sales_reported'] ?? 0 }} of {{ $stats['offline_partners'] ?? 0 }} offline entries with amount. Sum of reported partner entries; does not change achievement.</div>
+            </div>
+        @endif
         <div class="ml-toolbar">
             <p style="margin:0;font-size:0.82rem;color:#64748b;max-width:40rem;">
                 Totals reflect current filters. Includes Market Linkage module records and approved orphan service-case linkages (same set as phase3-services market-link filter). One table row per incubatee.
@@ -487,6 +494,14 @@
                                                     <span class="ml-dash-partner__meta">No bill</span>
                                                 @endif
                                             </span>
+                                            @if (($p['linkage_mode'] ?? '') === 'offline')
+                                                <span class="ml-dash-partner__meta" style="grid-column:1 / -1;">
+                                                    Actual Sales Amount (₹): {{ ($p['actual_sales_amount'] ?? null) !== null ? number_format((float) $p['actual_sales_amount'], 2) : 'Not entered' }}
+                                                    @if (auth()->user()->role === 'district_staff' && !empty($p['has_document']) && !empty($p['show_url']) && empty($p['service_case_id']))
+                                                        · <a href="{{ $p['show_url'] }}">{{ ($p['actual_sales_amount'] ?? null) === null ? 'Enter amount' : 'Edit amount' }}</a>
+                                                    @endif
+                                                </span>
+                                            @endif
                                             <span class="ml-dash-partner__meta" style="grid-column:1 / -1;">
                                                 Recorded {{ $p['recorded_at'] }} · {{ $p['recorded_by'] }}
                                                 @if (!empty($p['show_url']))

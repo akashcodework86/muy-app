@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\CfaSubmission;
 use App\Models\District;
 use App\Models\MarketLinkagePartner;
@@ -87,6 +88,7 @@ class MarketLinkageController extends Controller
             'partners.*.linkage_date' => TodayOnlyDate::rules(),
             'partners.*.link_url' => ['nullable', 'string', 'max:2048'],
             'partners.*.link' => ['nullable', 'string', 'max:2048'],
+            'partners.*.actual_sales_amount' => ['exclude_unless:partners.*.linkage_mode,offline', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
             'partners.*.bill_document' => ['nullable', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png,webp'],
         ]);
 
@@ -123,6 +125,8 @@ class MarketLinkageController extends Controller
                     'linkage_mode' => (string) $row['linkage_mode'],
                     'linkage_date' => (string) $row['linkage_date'],
                     'link_url' => $row['link_url'] ?? null,
+                    'actual_sales_amount' => $row['linkage_mode'] === MarketLinkageSubmission::LINKAGE_OFFLINE
+                        ? ($row['actual_sales_amount'] ?? null) : null,
                     'sort_order' => $index,
                 ]);
 
@@ -191,6 +195,7 @@ class MarketLinkageController extends Controller
             'partners.*.linkage_date' => ['required', 'date'],
             'partners.*.link_url' => ['nullable', 'string', 'max:2048'],
             'partners.*.link' => ['nullable', 'string', 'max:2048'],
+            'partners.*.actual_sales_amount' => ['exclude_unless:partners.*.linkage_mode,offline', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
             'partners.*.bill_document' => ['nullable', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png,webp'],
         ]);
 
@@ -232,6 +237,8 @@ class MarketLinkageController extends Controller
                     'linkage_mode' => (string) $row['linkage_mode'],
                     'linkage_date' => (string) $row['linkage_date'],
                     'link_url' => $row['link_url'] ?? null,
+                    'actual_sales_amount' => $row['linkage_mode'] === MarketLinkageSubmission::LINKAGE_OFFLINE
+                        ? ($row['actual_sales_amount'] ?? null) : null,
                     'sort_order' => $index,
                 ]);
 
@@ -255,6 +262,48 @@ class MarketLinkageController extends Controller
         return redirect()
             ->route('staff.services.index', ['status' => ServiceCase::STATUS_PENDING_APPROVAL])
             ->with('status', 'Market linkage resubmitted for SPOC approval.');
+    }
+
+    /**
+     * Amount-only backfill: leave the approved submission and all other partner details untouched.
+     */
+    public function updateSalesAmount(Request $request, MarketLinkageSubmission $marketLinkage, MarketLinkagePartner $partner): RedirectResponse
+    {
+        $staff = $this->staffOrAbort($request);
+        MarketLinkageAccess::canAccessSubmission($staff, $marketLinkage);
+        abort_unless((int) $partner->market_linkage_submission_id === (int) $marketLinkage->id, 404);
+        $validated = $request->validate([
+            'actual_sales_amount' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
+        ]);
+
+        DB::transaction(function () use ($staff, $marketLinkage, $partner, $validated, $request): void {
+            $submission = MarketLinkageSubmission::query()->lockForUpdate()->findOrFail($marketLinkage->id);
+            MarketLinkageAccess::canAccessSubmission($staff, $submission);
+            abort_unless($submission->isApproved(), 403, 'Only approved market linkages can be backfilled.');
+
+            $row = MarketLinkagePartner::query()->where('market_linkage_submission_id', $submission->id)
+                ->lockForUpdate()->findOrFail($partner->id);
+            abort_unless($row->linkage_mode === MarketLinkageSubmission::LINKAGE_OFFLINE && $row->hasDocument(), 403,
+                'Sales amount can only be saved on an offline linkage with a bill/document.');
+            $previous = $row->actual_sales_amount;
+            $row->actual_sales_amount = $validated['actual_sales_amount'];
+            if ($row->isDirty('actual_sales_amount')) {
+                $row->save();
+                AuditLog::query()->create([
+                    'user_id' => $staff->id,
+                    'action' => 'market_linkage.sales_amount_updated',
+                    'subject_type' => MarketLinkagePartner::class,
+                    'subject_id' => $row->id,
+                    'description' => 'Offline market linkage actual sales amount updated without changing approval.',
+                    'before' => ['actual_sales_amount' => $previous],
+                    'after' => ['actual_sales_amount' => $row->actual_sales_amount],
+                    'ip_address' => $request->ip(),
+                ]);
+            }
+        });
+
+        return redirect()->route('staff.market-linkages.show', $marketLinkage)
+            ->with('status', 'Sales amount saved. Existing approval and achievement are unchanged.');
     }
 
     public function dashboard(Request $request): View
@@ -419,6 +468,7 @@ class MarketLinkageController extends Controller
                 'Linkage date',
                 'Link / URL',
                 'Bill',
+                'Actual Sales Amount (INR)',
                 'Recorded at',
                 'Recorded by',
                 'Submission ID',
@@ -441,6 +491,7 @@ class MarketLinkageController extends Controller
                     $row[] = $p['linkage_date_display'] ?? ($p['linkage_date'] ?? '');
                     $row[] = $p['link_url'] ?? '';
                     $row[] = ! empty($p['has_document']) ? 'Yes' : 'No';
+                    $row[] = $p['actual_sales_amount'] ?? '';
                     $row[] = $p['recorded_at'] ?? '';
                     $row[] = $p['recorded_by'] ?? '';
                     $row[] = (int) ($p['submission_id'] ?? 0);
@@ -805,6 +856,7 @@ class MarketLinkageController extends Controller
                     'link_url' => is_string($partner->link_url) && $partner->link_url !== '' ? (string) $partner->link_url : null,
                     'link_href' => MarketLinkagePartner::clickableHref($partner->link_url),
                     'has_document' => $partner->hasDocument(),
+                    'actual_sales_amount' => $partner->linkage_mode === MarketLinkageSubmission::LINKAGE_OFFLINE ? $partner->actual_sales_amount : null,
                     'document_url' => $partner->hasDocument()
                         ? route($documentRoute, [$submission, $partner])
                         : null,
@@ -1044,6 +1096,8 @@ class MarketLinkageController extends Controller
         $partnerRecords = 0;
         $onlinePartners = 0;
         $offlinePartners = 0;
+        $offlineSalesPaise = 0;
+        $offlineSalesReported = 0;
 
         foreach ($groups as $group) {
             foreach ($group->partners ?? [] as $partner) {
@@ -1058,6 +1112,10 @@ class MarketLinkageController extends Controller
                     $onlinePartners++;
                 } elseif ($mode === MarketLinkageSubmission::LINKAGE_OFFLINE) {
                     $offlinePartners++;
+                    if (($partner['actual_sales_amount'] ?? null) !== null) {
+                        $offlineSalesPaise += (int) round((float) $partner['actual_sales_amount'] * 100);
+                        $offlineSalesReported++;
+                    }
                 }
             }
         }
@@ -1068,6 +1126,8 @@ class MarketLinkageController extends Controller
             'partner_records' => $partnerRecords,
             'online_partners' => $onlinePartners,
             'offline_partners' => $offlinePartners,
+            'offline_sales_amount' => $offlineSalesReported > 0 ? $offlineSalesPaise / 100 : null,
+            'offline_sales_reported' => $offlineSalesReported,
         ];
     }
 
@@ -1082,6 +1142,8 @@ class MarketLinkageController extends Controller
             'partner_records' => 0,
             'online_partners' => 0,
             'offline_partners' => 0,
+            'offline_sales_amount' => null,
+            'offline_sales_reported' => 0,
         ];
     }
 
@@ -1153,6 +1215,7 @@ class MarketLinkageController extends Controller
                     'link_url' => is_string($partner->link_url) && $partner->link_url !== '' ? (string) $partner->link_url : null,
                     'link_href' => MarketLinkagePartner::clickableHref($partner->link_url),
                     'has_document' => $partner->hasDocument(),
+                    'actual_sales_amount' => $partner->linkage_mode === MarketLinkageSubmission::LINKAGE_OFFLINE ? $partner->actual_sales_amount : null,
                     'document_url' => $partner->hasDocument()
                         ? route('staff.market-linkages.document', [$submission, $partner])
                         : null,

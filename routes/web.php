@@ -674,6 +674,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             ->middleware('throttle:30,1')
             ->name('market-linkages.store');
         Route::get('market-linkages/{market_linkage}/edit', [MarketLinkageController::class, 'edit'])->name('market-linkages.edit');
+        Route::patch('market-linkages/{market_linkage}/partners/{partner}/sales-amount', [MarketLinkageController::class, 'updateSalesAmount'])
+            ->middleware('throttle:60,1')->name('market-linkages.sales-amount');
         Route::put('market-linkages/{market_linkage}', [MarketLinkageController::class, 'update'])
             ->middleware('throttle:30,1')
             ->name('market-linkages.update');

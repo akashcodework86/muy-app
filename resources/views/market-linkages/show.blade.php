@@ -29,6 +29,10 @@
         @endif
     </p>
 
+    @if ($errors->any())
+        <ul style="color:#b91c1c;">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    @endif
+
     @if (session('status'))
         <p style="background:#f0fdf4;border:1px solid #86efac;color:#166534;padding:0.75rem 1rem;border-radius:8px;font-size:0.88rem;margin-bottom:1rem;">{{ session('status') }}</p>
     @endif
@@ -63,6 +67,9 @@
                     <th style="text-align:left;padding:0.6rem 0.7rem;border-bottom:1px solid #e5e7eb;">Date</th>
                     <th style="text-align:left;padding:0.6rem 0.7rem;border-bottom:1px solid #e5e7eb;">Link / URL</th>
                     <th style="text-align:left;padding:0.6rem 0.7rem;border-bottom:1px solid #e5e7eb;">Document</th>
+                    @if ($submission->partners->contains('linkage_mode', 'offline'))
+                        <th style="text-align:left;padding:0.6rem 0.7rem;border-bottom:1px solid #e5e7eb;">Actual Sales Amount (₹)</th>
+                    @endif
                 </tr>
             </thead>
             <tbody>
@@ -96,6 +103,22 @@
                                 <span style="color:#94a3b8;">—</span>
                             @endif
                         </td>
+                        @if ($submission->partners->contains('linkage_mode', 'offline'))
+                            <td style="padding:0.6rem 0.7rem;border-bottom:1px solid #f1f5f9;">
+                                @if ($partner->linkage_mode !== 'offline')
+                                    <span style="color:#94a3b8;">-</span>
+                                @elseif ($currentRole === 'district_staff' && $submission->isApproved() && $partner->hasDocument())
+                                    <form method="post" action="{{ route('staff.market-linkages.sales-amount', [$submission, $partner]) }}" style="display:flex;gap:.35rem;align-items:center;">
+                                        @csrf
+                                        @method('PATCH')
+                                        <input aria-label="Actual Sales Amount (₹)" name="actual_sales_amount" type="number" min="0" max="9999999999.99" step="0.01" required value="{{ $partner->actual_sales_amount ?? '' }}" placeholder="Enter amount" style="width:8rem;padding:.35rem;border:1px solid #d4d4d8;border-radius:5px;">
+                                        <button type="submit" style="background:#166534;color:white;border:0;border-radius:5px;padding:.4rem .65rem;cursor:pointer;">Save</button>
+                                    </form>
+                                @else
+                                    {{ $partner->actual_sales_amount !== null ? number_format((float) $partner->actual_sales_amount, 2) : 'Not entered' }}
+                                @endif
+                            </td>
+                        @endif
                     </tr>
                 @endforeach
             </tbody>

@@ -13,6 +13,7 @@ class MarketLinkagePartner extends Model
         'linkage_mode',
         'linkage_date',
         'link_url',
+        'actual_sales_amount',
         'document_disk',
         'document_path',
         'document_original_name',
@@ -24,6 +25,7 @@ class MarketLinkagePartner extends Model
         return [
             'linkage_date' => 'date',
             'sort_order' => 'integer',
+            'actual_sales_amount' => 'decimal:2',
         ];
     }
 
