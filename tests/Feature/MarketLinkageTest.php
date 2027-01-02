@@ -812,6 +812,7 @@ class MarketLinkageTest extends TestCase
         $this->assertSame(1910.50, $impact['districts'][0]['amount']);
         $this->assertSame(400.25, $impact['districts'][1]['amount']);
         $response->assertSee('2,310.75');
+        $response->assertDontSee('Amount pending')->assertSee('Sales entries');
 
         $missing->update(['actual_sales_amount' => '100.00']);
         $response = $this->get(route('dashboard'))->assertOk()->assertSee('2,410.75');
