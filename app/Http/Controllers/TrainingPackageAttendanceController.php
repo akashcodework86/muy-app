@@ -503,13 +503,30 @@ class TrainingPackageAttendanceController extends Controller
     public function downloadAttachment(Request $request, TrainingPackage $trainingPackage): StreamedResponse
     {
         $this->assertCanAccessRecord($request->user()->role, (int) ($request->user()->district_id ?: 0), $trainingPackage);
-        $media = collect((array) $trainingPackage->attendance_media_json)->first();
+
+        // Keep attachment paths private. Only accept an index into this authorised record.
+        $index = filter_var($request->query('index', 0), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+        abort_if($index === false, 404);
+        $media = collect((array) $trainingPackage->attendance_media_json)->get($index);
         abort_if(! is_array($media), 404);
         $path = (string) ($media['path'] ?? '');
-        abort_if($path === '', 404);
+        abort_unless(preg_match('#^training-package-attendance-media/[A-Za-z0-9_-]+\.[A-Za-z0-9]+$#D', $path), 404);
         abort_unless(Storage::exists($path), 404);
 
-        return Storage::download($path, (string) ($media['original_name'] ?? basename($path)));
+        $filename = basename(str_replace('\\', '/', (string) ($media['original_name'] ?? basename($path))));
+        $filename = preg_replace('/[\x00-\x1F\x7F]/', '', $filename) ?: basename($path);
+        $mime = (string) (Storage::mimeType($path) ?: 'application/octet-stream');
+        $headers = [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ];
+
+        // Never render arbitrary uploaded content (including SVG/HTML) in the app origin.
+        if ($request->boolean('inline') && in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {
+            return Storage::response($path, $filename, $headers + ['Content-Type' => $mime], 'inline');
+        }
+
+        return Storage::download($path, $filename, $headers + ['Content-Type' => 'application/octet-stream']);
     }
 
     private function onboardedIncubateesForDistrict(int $districtId, string $search = ''): Collection

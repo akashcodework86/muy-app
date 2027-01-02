@@ -153,14 +153,21 @@
                             $mediaPath = (string) ($media['path'] ?? '');
                             $mediaMime = (string) ($media['mime'] ?? '');
                             $mediaName = (string) ($media['original_name'] ?? ('Media '.($idx + 1)));
+                            $attachmentRoute = match ($currentRole) {
+                                'state_admin' => 'admin.training-packages.attachment',
+                                'state_staff' => 'spoc.training-packages.attachment',
+                                default => 'staff.training-packages.attachment',
+                            };
+                            $downloadUrl = route($attachmentRoute, ['trainingPackage' => $row, 'index' => $idx]);
+                            $previewUrl = route($attachmentRoute, ['trainingPackage' => $row, 'index' => $idx, 'inline' => 1]);
                         @endphp
                         @if ($mediaPath !== '')
                             @if (str_starts_with($mediaMime, 'image/'))
-                                <a href="{{ \Illuminate\Support\Facades\Storage::url($mediaPath) }}" target="_blank" rel="noopener">
-                                    <img src="{{ \Illuminate\Support\Facades\Storage::url($mediaPath) }}" alt="{{ $mediaName }}">
+                                <a href="{{ $previewUrl }}" target="_blank" rel="noopener">
+                                    <img src="{{ $previewUrl }}" alt="{{ $mediaName }}" loading="lazy">
                                 </a>
                             @else
-                                <a href="{{ \Illuminate\Support\Facades\Storage::url($mediaPath) }}" target="_blank" rel="noopener">
+                                <a href="{{ $downloadUrl }}" target="_blank" rel="noopener">
                                     {{ $mediaName }}
                                 </a>
                             @endif

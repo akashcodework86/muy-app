@@ -88,12 +88,18 @@
                     @if (is_array($row->attendance_media_json) && count($row->attendance_media_json))
                         <p class="tp-field-hint">Current uploads:</p>
                         <div class="tp-media-preview">
-                            @foreach ($row->attendance_media_json as $media)
-                                @if (is_array($media))
+                            @foreach ($row->attendance_media_json as $idx => $media)
+                                @if (is_array($media) && ! empty($media['path']))
+                                    @php
+                                        $downloadUrl = route('staff.training-packages.attachment', ['trainingPackage' => $row, 'index' => $idx]);
+                                        $previewUrl = route('staff.training-packages.attachment', ['trainingPackage' => $row, 'index' => $idx, 'inline' => 1]);
+                                    @endphp
                                     @if (str_starts_with((string) ($media['mime'] ?? ''), 'image/'))
-                                        <img src="{{ \Illuminate\Support\Facades\Storage::url((string) ($media['path'] ?? '')) }}" alt="{{ $media['original_name'] ?? 'Media' }}">
+                                        <a href="{{ $previewUrl }}" target="_blank" rel="noopener">
+                                            <img src="{{ $previewUrl }}" alt="{{ $media['original_name'] ?? 'Media' }}" loading="lazy">
+                                        </a>
                                     @else
-                                        <span class="tp-media-chip">{{ $media['original_name'] ?? 'File' }}</span>
+                                        <a class="tp-media-chip" href="{{ $downloadUrl }}" target="_blank" rel="noopener">{{ $media['original_name'] ?? 'File' }}</a>
                                     @endif
                                 @endif
                             @endforeach
