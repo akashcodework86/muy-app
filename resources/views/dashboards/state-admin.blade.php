@@ -1647,6 +1647,9 @@
             <button type="button" class="cg-tab" data-sad-tab="impact">
                 <i class="fa-solid fa-seedling" aria-hidden="true"></i> Impact &amp; Savings
             </button>
+            <button type="button" class="cg-tab" data-sad-tab="marketing-impact">
+                <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Marketing Impact
+            </button>
         </nav>
 
         {{-- ═══════════════════════════════════════════════
@@ -2233,6 +2236,49 @@
         {{-- ═══════════════════════════════════════════════
              QUICK COMMAND DOCK
              ═══════════════════════════════════════════════ --}}
+        {{-- Actual offline market linkage sales, not estimated savings. --}}
+        <section class="cg-panel sad-panel" data-sad-panel="marketing-impact">
+            @if ($marketingImpact['available'] ?? false)
+                <div class="cg-savings-grid">
+                    <div class="cg-savings-tile cg-savings-tile--green">
+                        <div class="cg-savings-tile__lbl">Actual offline sales (till date)</div>
+                        <div class="cg-savings-tile__val">{{ $marketingImpact['amount'] === null ? 'Not entered' : '₹'.number_format($marketingImpact['amount'], 2) }}</div>
+                    </div>
+                    <div class="cg-savings-tile cg-savings-tile--blue">
+                        <div class="cg-savings-tile__lbl">Entries with amount</div>
+                        <div class="cg-savings-tile__val">{{ number_format($marketingImpact['entered']) }}</div>
+                    </div>
+                    <div class="cg-savings-tile cg-savings-tile--teal">
+                        <div class="cg-savings-tile__lbl">Amount pending</div>
+                        <div class="cg-savings-tile__val">{{ number_format($marketingImpact['eligible'] - $marketingImpact['entered']) }}</div>
+                    </div>
+                </div>
+                <div class="cg-card">
+                    <h2 class="cg-card__title"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> District-wise marketing impact</h2>
+                    <p class="cg-card__hint">Reported sales from approved offline market linkage entries with an attached document. Missing amounts are excluded; this is not estimated savings.</p>
+                    <div class="cg-table-wrap">
+                        <table class="cg-table">
+                            <thead><tr><th>District</th><th>Amount entered</th><th>Amount pending</th><th>Actual sales (₹)</th></tr></thead>
+                            <tbody>
+                                @forelse ($marketingImpact['districts'] as $row)
+                                    <tr>
+                                        <td>{{ $row['district'] }}</td>
+                                        <td>{{ number_format($row['entered']) }}</td>
+                                        <td>{{ number_format($row['eligible'] - $row['entered']) }}</td>
+                                        <td><strong>{{ $row['amount'] === null ? 'Not entered' : '₹'.number_format($row['amount'], 2) }}</strong></td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="4" class="cg-empty">No eligible offline market linkage entries yet.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            @else
+                <div class="cg-card"><p class="cg-empty">Sales amounts are not available yet.</p></div>
+            @endif
+        </section>
+
         <div class="cg-dock">
             <p class="cg-dock__title">Quick command links</p>
             <div class="cg-dock__links">

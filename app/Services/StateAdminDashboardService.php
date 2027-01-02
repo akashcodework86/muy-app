@@ -476,10 +476,53 @@ class StateAdminDashboardService
             'heroSparkline30' => $heroSparkline30,
             'phase3FloorDateLabel' => $phase3FloorDateLabel,
             'estimatedSavings' => $estimatedSavings,
+            'marketingImpact' => $this->marketingImpact(),
             'insights' => $insights,
             'groundActivityTicker' => $groundActivityTicker,
             'fieldHighlights' => $fieldHighlights,
             'stateFyPaceChart' => $stateFyPaceChart,
+        ];
+    }
+
+    /**
+     * Report recorded actual sales, separate from estimated service savings.
+     * Each amount is stored once per market-linkage partner row.
+     */
+    private function marketingImpact(): array
+    {
+        if (! Schema::hasTable('market_linkage_submissions')
+            || ! Schema::hasColumn('market_linkage_submissions', 'status')
+            || ! Schema::hasTable('market_linkage_partners')
+            || ! Schema::hasColumn('market_linkage_partners', 'actual_sales_amount')) {
+            return ['available' => false, 'amount' => null, 'entered' => 0, 'eligible' => 0, 'districts' => []];
+        }
+
+        $rows = DB::table('market_linkage_partners as p')
+            ->join('market_linkage_submissions as s', 's.id', '=', 'p.market_linkage_submission_id')
+            ->join('districts as d', 'd.id', '=', 's.district_id')
+            ->where('s.status', ServiceCase::STATUS_APPROVED)
+            ->where('p.linkage_mode', 'offline')
+            ->whereNotNull('p.document_path')
+            ->whereRaw("TRIM(p.document_path) <> ''")
+            ->select('d.id', 'd.name')
+            ->selectRaw('COUNT(*) as eligible, COUNT(p.actual_sales_amount) as entered, SUM(p.actual_sales_amount) as amount')
+            ->groupBy('d.id', 'd.name')
+            ->orderByDesc('amount')
+            ->orderBy('d.name')
+            ->get()
+            ->map(fn ($row) => [
+                'district' => $row->name,
+                'eligible' => (int) $row->eligible,
+                'entered' => (int) $row->entered,
+                'amount' => $row->amount === null ? null : (float) $row->amount,
+            ]);
+
+        return [
+            'available' => true,
+            'amount' => $rows->sum('entered') > 0 ? round($rows->sum('amount'), 2) : null,
+            'entered' => $rows->sum('entered'),
+            'eligible' => $rows->sum('eligible'),
+            'districts' => $rows->all(),
         ];
     }
 

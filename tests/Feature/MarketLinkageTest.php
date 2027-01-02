@@ -771,6 +771,53 @@ class MarketLinkageTest extends TestCase
         $this->assertNull($noDoc->fresh()->actual_sales_amount);
     }
 
+    public function test_state_dashboard_marketing_impact_counts_only_approved_documented_offline_sales(): void
+    {
+        $admin = User::factory()->create(['role' => 'state_admin', 'is_active' => true]);
+        $bageshwar = $this->createDistrict('bageshwar', 'Bageshwar');
+        $almora = $this->createDistrict('almora', 'Almora');
+        $makeSubmission = function ($district, $status) use ($admin) {
+            return MarketLinkageSubmission::create([
+                'submitted_by_user_id' => $admin->id, 'submitted_by_name' => $admin->name,
+                'district_id' => $district->id, 'district_name' => $district->name,
+                'incubatee_name' => 'Synthetic enterprise', 'status' => $status,
+            ]);
+        };
+        $approved = $makeSubmission($bageshwar, ServiceCase::STATUS_APPROVED);
+        $other = $makeSubmission($almora, ServiceCase::STATUS_APPROVED);
+        $pending = $makeSubmission($bageshwar, ServiceCase::STATUS_PENDING_APPROVAL);
+        $makePartner = function ($submission, $amount, $mode = 'offline', $document = 'bill.pdf') {
+            return $submission->partners()->create([
+                'partner_name' => 'Synthetic partner', 'linkage_mode' => $mode,
+                'linkage_date' => '2026-12-01', 'document_path' => $document,
+                'actual_sales_amount' => $amount,
+            ]);
+        };
+        $makePartner($approved, '1910.50');
+        $missing = $makePartner($approved, null);
+        $makePartner($approved, '0.00');
+        $makePartner($approved, '9999.00', 'online');
+        $makePartner($approved, '9999.00', 'offline', null);
+        $makePartner($pending, '9999.00');
+        $makePartner($other, '400.25');
+        $makePartner($other, null);
+
+        $response = $this->actingAs($admin)->get(route('dashboard'));
+        $response->assertOk()->assertSee('Marketing Impact')->assertSee('data-sad-panel="marketing-impact"', false);
+        $impact = $response->viewData('marketingImpact');
+        $this->assertSame(2310.75, $impact['amount']);
+        $this->assertSame(3, $impact['entered']);
+        $this->assertSame(5, $impact['eligible']);
+        $this->assertSame('Bageshwar', $impact['districts'][0]['district']);
+        $this->assertSame(1910.50, $impact['districts'][0]['amount']);
+        $this->assertSame(400.25, $impact['districts'][1]['amount']);
+        $response->assertSee('2,310.75');
+
+        $missing->update(['actual_sales_amount' => '100.00']);
+        $response = $this->get(route('dashboard'))->assertOk()->assertSee('2,410.75');
+        $this->assertSame(4, $response->viewData('marketingImpact')['entered']);
+    }
+
     private function approveAllMarketLinkages(User $approver): void
     {
         MarketLinkageSubmission::query()->update([
